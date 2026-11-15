@@ -1,0 +1,104 @@
+# ==========================================
+# Local Project Knowledge
+# ==========================================
+project-knowledge/
+AGENTS.md
+GEMINI.md
+CLAUDE.md
+OPENCODE.md
+CHATGPT_CONTEXT.md
+docs/
+docs-index.json
+LOCAL_DOCS_POLICY.md
+PROJECT_STATUS.md
+DECISIONS.md
+CHANGELOG.md
+JOURNAL.md
+
+# AI Tooling & Local Agent Workspaces
+.agents/
+.agent/
+.claude/
+.antigravity/
+.opencode/
+
+# ==========================================
+# Python & Environment
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Environment Variables & Secrets
+.env
+.env.*
+!.env.example
+
+# Pytest & Coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# ==========================================
+# Node.js & Next.js
+# ==========================================
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ==========================================
+# Model Weights, Artifacts & Datasets
+# (Never store large binary weights in Git!)
+# ==========================================
+*.bin
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.gguf
+artifacts/
+data/
+uploads/
+
+# ==========================================
+# Operating System & IDE
+# ==========================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
