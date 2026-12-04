@@ -1,0 +1,9 @@
+[project]
+name = "routemymodel-backend"
+version = "0.1.0"
+description = "RouteMyModel inference platform backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+]
