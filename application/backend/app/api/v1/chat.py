@@ -14,6 +14,10 @@ from app.providers.deterministic import DeterministicProvider, InferenceProvider
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 
+import redis.asyncio as redis
+from app.core.ratelimit import enforce_workspace_rate_limit
+from app.core.redis import get_redis
+
 router = APIRouter(tags=["inference"])
 
 class ChatMessage(BaseModel):
@@ -39,10 +43,12 @@ async def chat_completions(
     payload: ChatCompletionRequest,
     principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
     provider: Annotated[InferenceProvider, Depends(get_provider)],
-    db: Annotated[AsyncSession, Depends(get_db)]
+    db: Annotated[AsyncSession, Depends(get_db)],
+    redis_client: Annotated[redis.Redis, Depends(get_redis)],
 ):
-    # Enforce private-model ownership BEFORE any provider work runs.
+    # Enforce private-model ownership and workspace rate limit BEFORE ant provider work runs.
     await authorize_model_access(payload.model, principal, db)
+    await enforce_workspace_rate_limit(principal, redis_client)
 
     prompt = _extract_prompt(payload.messages)
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
