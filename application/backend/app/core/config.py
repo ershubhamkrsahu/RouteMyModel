@@ -4,9 +4,16 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+asyncpg://routemymodel:change_me_local_dev@localhost:5432/routemymodel"
     )
+
     redis_url: str = "redis://127.0.0.1:6379/0"
     rate_limit_requests: int = 5
     rate_limit_window_seconds: int = 60
+
+    s3_endpoint_url: str = "http://127.0.0.1:9000"
+    s3_access_key: str = "minioadmin"
+    s3_secret_key: str = "change_me_local_dev"
+    s3_bucket: str = "routemymodel-artifacts"
+    max_artifact_bytes: int = 100 * 1024 * 1024 # 100 MiB per-artifact dev cap
 
     model_config = SettingsConfigDict(
         env_file="../docker/.env",
