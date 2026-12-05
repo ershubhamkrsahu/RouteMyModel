@@ -1,9 +1,16 @@
+import asyncio
 import json
 from collections.abc import AsyncIterator
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
 from app.api.v1.chat import get_provider
+from app.core.database import Base, get_db
+from app.core.seed import hash_api_key
+from app.models.tenant import ApiKey, RegisteredModel, Workspace
 from app.main import app
 from app.providers.deterministic import DeterministicProvider
 
@@ -22,13 +29,59 @@ class SpyProvider:
             yield chunk
 
 @pytest.fixture
-def client_and_spy() -> tuple[TestClient, SpyProvider]:
+def client_and_spy() -> tuple[TestClient, SpyProvider]: # pyright: ignore[reportInvalidTypeForm]
+    
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def init_test_db() -> None:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with TestSessionLocal() as session:
+            session.add_all(
+                [
+                    Workspace(id="ws-alpha", name="Workspace Alpha"),
+                    Workspace(id="ws-beta", name="Workspace Beta"),
+                    ApiKey(
+                        id="key-alpha-1",
+                        workspace_id="ws-alpha",
+                        key_hash=hash_api_key("rmm_ws_alpha_key"),
+                        is_active=True,
+                    ),
+                    ApiKey(
+                        id="key-beta-1",
+                        workspace_id="ws-beta",
+                        key_hash=hash_api_key("rmm_ws_beta_key"),
+                        is_active=True,
+                    ),
+                    RegisteredModel(
+                        id="private-echo-v1",
+                        owner_workspace_id="ws-alpha",
+                        is_public=False,
+                        provider="deterministic",
+                    )
+                ]
+            )
+            await session.commit()
+
+    asyncio.run(init_test_db())
+
+    async def override_get_db() -> AsyncIterator[AsyncSession]:
+        async with TestSessionLocal() as session:
+            yield session
+    
     spy = SpyProvider()
     app.dependency_overrides[get_provider] = lambda: spy
+    app.dependency_overrides[get_db] = override_get_db
     try:
         yield TestClient(app), spy
     finally:
         app.dependency_overrides.clear()
+        asyncio.run(engine.dispose())
 
 def test_health_ok(client_and_spy: tuple[TestClient, SpyProvider]) -> None:
     client, _ = client_and_spy
