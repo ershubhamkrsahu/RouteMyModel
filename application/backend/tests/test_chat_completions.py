@@ -14,6 +14,8 @@ from app.models.tenant import ApiKey, RegisteredModel, Workspace
 from app.main import app
 from app.providers.deterministic import DeterministicProvider
 
+from app.core.redis import get_redis
+
 class SpyProvider:
     def __init__(self):
         self._inner = DeterministicProvider()
@@ -27,6 +29,22 @@ class SpyProvider:
         self.calls += 1
         async for chunk in self._inner.stream_generate(model_id, prompt):
             yield chunk
+
+class FakeRedis:
+    def __init__(self) -> None:
+        self._counts: dict[str, int] = {}
+        self._ttls: dict[str, int] = {}
+
+    async def incr(self, key: str) -> int:
+        self._counts[key] = self._counts.get(key, 0) + 1
+        return self._counts[key]
+
+    async def expire(self, key: str, seconds: int) -> bool:
+        self._ttls[key] = seconds
+        return True
+
+    async def ttl(self, key: str) -> int:
+        return self._ttls.get(key, -1)
 
 @pytest.fixture
 def client_and_spy() -> tuple[TestClient, SpyProvider]: # pyright: ignore[reportInvalidTypeForm]
@@ -75,8 +93,10 @@ def client_and_spy() -> tuple[TestClient, SpyProvider]: # pyright: ignore[report
             yield session
     
     spy = SpyProvider()
+    fake_redis = FakeRedis()
     app.dependency_overrides[get_provider] = lambda: spy
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_redis] = lambda: fake_redis
     try:
         yield TestClient(app), spy
     finally:
@@ -143,3 +163,24 @@ def test_chat_completions_denies_other_workspace_before_provider_runs(
     )
     assert resp.status_code == 403
     assert spy.calls == 0
+
+def test_chat_completions_rate_limit_returns_429(
+        client_and_spy: tuple[TestClient, SpyProvider],
+) -> None:
+    client, spy = client_and_spy
+    for _ in range(5):
+        resp = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+            json={"model": "private-echo-v1", "messages": [{"role": "user", "content": "ping"}]},
+        )
+        assert resp.status_code == 200
+
+    sixth = client.post(
+        "/v1/chat/completions",
+        headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+        json={"model": "private-echo-v1", "messages": [{"role": "user", "content": "ping"}]},
+    )
+    assert sixth.status_code == 429
+    assert "Retry-After" in sixth.headers
+    assert spy.calls == 5
