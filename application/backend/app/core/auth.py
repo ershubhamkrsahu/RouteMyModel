@@ -1,42 +1,24 @@
-import hmac
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import get_db
+from app.core.seed import hash_api_key
+from app.models.tenant import ApiKey, RegisteredModel
 
 @dataclass(frozen=True)
 class WorkspacePrincipal:
     workspace_id: str
     key_id: str
 
-
-@dataclass(frozen=True)
-class RegisteredModel:
-    model_id: str
-    owner_workspace_id: str
-    is_public: bool = False
-
-
-# Temporary in-memory stores for the first vertical slice (replaced by PostgreSQL later).
-_API_KEYS: dict[str, WorkspacePrincipal] = {
-    "rmm_ws_alpha_key": WorkspacePrincipal(workspace_id="ws-alpha", key_id="key-alpha-1"),
-    "rmm_ws_beta_key": WorkspacePrincipal(workspace_id="ws-beta", key_id="key-beta-1"),
-}
-
-_MODELS: dict[str, RegisteredModel] = {
-    "private-echo-v1": RegisteredModel(
-        model_id="private-echo-v1",
-        owner_workspace_id="ws-alpha",
-        is_public=False,
-    ),
-}
-
-
-def require_workspace(
-    authorization: Annotated[str | None, Header()] = None,
-) -> WorkspacePrincipal:
-    """Validate Bearer API key and return the owning workspace principal."""
+async def require_workspace(
+        db: Annotated[AsyncSession, Depends(get_db)],
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> WorkspacePrincipal:
+    """Validate Bearer API key against PostgreSQL and return the owning workspace principal."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -45,20 +27,37 @@ def require_workspace(
         )
 
     token = authorization.removeprefix("Bearer ").strip()
-    for stored_key, principal in _API_KEYS.items():
-        if hmac.compare_digest(token, stored_key):
-            return principal
+    token_hash = hash_api_key(token)
+    
+    result = await db.execute(
+        select(ApiKey).where(
+            ApiKey.key_hash == token_hash, 
+            ApiKey.is_active.is_(True))
+    )
 
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Invalid workspace API key",
-        headers={"WWW-Authenticate": "Bearer"},
+    api_key = result.scalar_one_or_none()
+    if api_key is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid workspace API key",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return WorkspacePrincipal(
+        workspace_id=api_key.workspace_id,
+        key_id=api_key.id
     )
 
 
-def authorize_model_access(model_id: str, principal: WorkspacePrincipal) -> RegisteredModel:
+async def authorize_model_access(
+        model_id: str, 
+        principal: WorkspacePrincipal,
+        db: AsyncSession,
+    ) -> RegisteredModel:
     """Enforce workspace ownership on private models before inference runs."""
-    model = _MODELS.get(model_id)
+    result = await db.execute(select(RegisteredModel).where(RegisteredModel.id == model_id))
+    model = result.scalar_one_or_none()
+
     if model is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

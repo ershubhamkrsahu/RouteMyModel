@@ -11,6 +11,9 @@ from pydantic import BaseModel, Field
 from app.core.auth import WorkspacePrincipal, authorize_model_access, require_workspace
 from app.providers.deterministic import DeterministicProvider, InferenceProvider
 
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import get_db
+
 router = APIRouter(tags=["inference"])
 
 class ChatMessage(BaseModel):
@@ -36,9 +39,10 @@ async def chat_completions(
     payload: ChatCompletionRequest,
     principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
     provider: Annotated[InferenceProvider, Depends(get_provider)],
+    db: Annotated[AsyncSession, Depends(get_db)]
 ):
     # Enforce private-model ownership BEFORE any provider work runs.
-    authorize_model_access(payload.model, principal)
+    await authorize_model_access(payload.model, principal, db)
 
     prompt = _extract_prompt(payload.messages)
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
