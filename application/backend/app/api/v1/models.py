@@ -66,3 +66,26 @@ async def list_models(
         .order_by(RegisteredModel.id.asc())
     )
     return list(result.scalars().all())
+
+@router.delete("/models/{model_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_model(
+    model_id: str,
+    principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    result = await db.execute(select(RegisteredModel).where(RegisteredModel.id == model_id))
+    model = result.scalar_one_or_none()
+    if model is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Model '{model_id}' not found",
+        )
+
+    if model.owner_workspace_id != principal.workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the owning workspace can delete this model",
+        )
+
+    await db.delete(model)
+    await db.commit()

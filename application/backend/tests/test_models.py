@@ -13,7 +13,7 @@ from app.models.tenant import ApiKey, Workspace
 
 
 @pytest.fixture
-def models_client() -> TestClient:
+def models_client() -> TestClient: # pyright: ignore[reportInvalidTypeForm]
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -106,3 +106,29 @@ def test_duplicate_model_registration_returns_409(models_client: TestClient) -> 
         json={"id": "taken-model", "provider": "deterministic", "is_public": False},
     )
     assert dup.status_code == 409
+
+def test_delete_model_owner_only(models_client: TestClient) -> None:
+    create = models_client.post(
+        "/v1/models",
+        headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+        json={"id": "alpha-del-test", "provider": "deterministic", "is_public": True},
+    )
+    assert create.status_code == 201
+
+    forbidden = models_client.delete(
+        "/v1/models/alpha-del-test",
+        headers={"Authorization": "Bearer rmm_ws_beta_key"},
+    )
+    assert forbidden.status_code == 403
+
+    deleted = models_client.delete(
+        "/v1/models/alpha-del-test",
+        headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+    )
+    assert deleted.status_code == 204
+
+    missing = models_client.delete(
+        "/v1/models/alpha-del-test",
+        headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+    )
+    assert missing.status_code == 404
