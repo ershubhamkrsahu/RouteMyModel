@@ -14,6 +14,7 @@ config = context.config
 from app.core.config import settings
 from app.core.database import Base
 import app.models.tenant  # noqa: F401
+import app.models.usage
 
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
