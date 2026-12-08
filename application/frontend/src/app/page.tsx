@@ -37,6 +37,9 @@ export default function DashboardPage() {
   const [newProvider, setNewProvider] = useState<"deterministic" | "local_openai">("deterministic");
   const [newIsPublic, setNewIsPublic] = useState(false);
 
+  const [artifactFile, setArtifactFile] = useState<File | null>(null);
+  const [uploadResult, setUploadResult] = useState<string | null>(null);
+
   const authHeaders = useCallback(
     () => ({
       Authorization: `Bearer ${apiKey.trim()}`,
@@ -84,6 +87,45 @@ export default function DashboardPage() {
       await loadWorkspaceData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to register model");
+    }
+  };
+
+  const handleDeleteModel = async (modelId: string) => {
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/v1/models/${encodeURIComponent(modelId)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${apiKey.trim()}` },
+      });
+      if (!res.ok) throw new Error(`Delete HTTP ${res.status}: ${await res.text()}`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete model");
+    }
+  };
+
+  const handleUploadArtifact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!artifactFile) return;
+    setError(null);
+    setUploadResult(null);
+    try {
+      const form = new FormData();
+      form.append("file", artifactFile);
+      const res = await fetch(
+        `${API_BASE}/v1/models/${encodeURIComponent(selectedModel)}/artifacts`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey.trim()}` },
+          body: form,
+        }
+      );
+      if (!res.ok) throw new Error(`Upload HTTP ${res.status}: ${await res.text()}`);
+      const data = await res.json();
+      setUploadResult(`Uploaded ${data.key} (${data.size_bytes} bytes, sha256: ${data.sha256.slice(0, 12)}…)`);
+      setArtifactFile(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload artifact");
     }
   };
 
@@ -182,9 +224,21 @@ export default function DashboardPage() {
                   }`}
                 >
                   <span className="font-mono">{m.id}</span>
-                  <span className="text-xs text-zinc-400">
-                    {m.provider} · {m.is_public ? "public" : "private"}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-zinc-400">
+                      {m.provider} · {m.is_public ? "public" : "private"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteModel(m.id);
+                      }}
+                      className="text-xs text-red-400 hover:text-red-300"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -227,6 +281,27 @@ export default function DashboardPage() {
                   Register
                 </button>
               </div>
+            </form>
+
+            <form onSubmit={handleUploadArtifact} className="pt-3 border-t border-zinc-800 space-y-2">
+              <div className="text-xs font-medium text-zinc-400 uppercase">
+                Upload Artifact to <span className="font-mono text-zinc-200">{selectedModel}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  onChange={(e) => setArtifactFile(e.target.files?.[0] ?? null)}
+                  className="text-xs text-zinc-300 flex-1"
+                />
+                <button
+                  type="submit"
+                  disabled={!artifactFile}
+                  className="bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-xs font-medium px-3 py-1.5 rounded"
+                >
+                  Upload
+                </button>
+              </div>
+              {uploadResult && <div className="text-xs text-emerald-400 font-mono">{uploadResult}</div>}
             </form>
           </div>
 
