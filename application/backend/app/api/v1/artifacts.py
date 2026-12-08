@@ -1,0 +1,52 @@
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import WorkspacePrincipal, require_workspace
+from app.core.database import get_db
+from app.core.storage import get_s3_client, upload_artifact
+from app.models.tenant import RegisteredModel
+
+router = APIRouter(tags=["artifacts"])
+
+@router.post("/models/{model_id}/artifacts", status_code=status.HTTP_201_CREATED)
+async def upload_model_artifact(
+    model_id: str,
+    principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    s3_client: Annotated[Any, Depends(get_s3_client)],
+    file: UploadFile = File(...),
+) -> dict[str, str | int]:
+    result = await db.execute(select(RegisteredModel).where(RegisteredModel.id == model_id))
+    model = result.scalar_one_or_none()
+
+    if model is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Model '{model_id}' not found",
+        )
+
+    # Strict owner check (even if a model is public, only its owing workspace can upload.)
+    if model.owner_workspace_id != principal.workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Only the owning workspace can upload artifacts for this model",
+        )
+
+    data = await file.read()
+
+    try:
+        return upload_artifact(
+            s3_client,
+            workspace_id=principal.workspace_id,
+            model_id=model_id,
+            filename=file.filename or "",
+            data=data,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc)
+        ) from exc
