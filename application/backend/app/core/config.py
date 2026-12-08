@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     local_llm_base_url: str = "http://127.0.0.1:11434/v1"
 
+    cors_origins: list[str] = ["http://127.0.0.1:3000", "http://localhost:3000"]
+
     model_config = SettingsConfigDict(
         env_file="../docker/.env",
         extra="ignore"
