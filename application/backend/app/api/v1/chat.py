@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 from app.core.auth import WorkspacePrincipal, authorize_model_access, require_workspace
 from app.providers.deterministic import DeterministicProvider, InferenceProvider
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_db
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from app.core.database import get_db, get_session_factory
 
 import redis.asyncio as redis
 from app.core.ratelimit import enforce_workspace_rate_limit
@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.providers.openai_compat import OpenAICompatibleProvider
 
 from app.models.usage import InferenceLog
+
 
 router = APIRouter(tags=["inference"])
 
@@ -91,6 +92,7 @@ async def chat_completions(
     resolve_provider: Annotated[ProviderResolver, Depends(get_provider_resolver)],
     db: Annotated[AsyncSession, Depends(get_db)],
     redis_client: Annotated[redis.Redis, Depends(get_redis)],
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
 ):
     # Enforce private-model ownership and workspace rate limit BEFORE ant provider work runs.
     model = await authorize_model_access(payload.model, principal, db)
@@ -146,7 +148,8 @@ async def chat_completions(
         yield f"data: {json.dumps(stop_frame)}\n\n"
         yield "data: [DONE]\n\n"
 
-        await _record_usage(db, principal.workspace_id, model.id, model.provider, True, 200, start_ns)
+        async with session_factory() as stream_db:
+            await _record_usage(stream_db, principal.workspace_id, model.id, model.provider, True, 200, start_ns)
 
     return StreamingResponse(
         event_stream(),

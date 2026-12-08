@@ -20,3 +20,6 @@ async def check_db_connection() -> int:
     async with AsyncSessionLocal() as session:
         result = await session.execute(text("SELECT 1"))
         return int(result.scalar_one())
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    return AsyncSessionLocal

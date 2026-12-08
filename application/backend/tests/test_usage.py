@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import StaticPool
 
 from app.api.v1.chat import get_provider_resolver
-from app.core.database import Base, get_db
+from app.core.database import Base, get_db, get_session_factory
 from app.core.redis import get_redis
 from app.core.seed import hash_api_key
 from app.main import app
@@ -80,6 +80,7 @@ def usage_client() -> TestClient: # type: ignore
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_redis] = lambda: fake_redis
     app.dependency_overrides[get_provider_resolver] = lambda: (lambda _name: deterministic)
+    app.dependency_overrides[get_session_factory] = lambda: TestSessionLocal
     try:
         yield TestClient(app)
     finally:
