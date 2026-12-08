@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     s3_bucket: str = "routemymodel-artifacts"
     max_artifact_bytes: int = 100 * 1024 * 1024 # 100 MiB per-artifact dev cap
 
+    local_llm_base_url: str = "http://127.0.0.1:11434/v1"
+
     model_config = SettingsConfigDict(
         env_file="../docker/.env",
         extra="ignore"
