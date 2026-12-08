@@ -21,6 +21,8 @@ from app.core.redis import get_redis
 from app.core.config import settings
 from app.providers.openai_compat import OpenAICompatibleProvider
 
+from app.models.usage import InferenceLog
+
 router = APIRouter(tags=["inference"])
 
 class ChatMessage(BaseModel):
@@ -57,6 +59,31 @@ def _extract_prompt(messages: list[ChatMessage]) -> str:
             return msg.content
     return messages[-1].content
 
+async def _record_usage(
+        db: AsyncSession,
+        workspace_id: str,
+        model_id: str,
+        provider: str,
+        stream: bool,
+        status_code: int,
+        start_ns: int,
+)  -> None:
+    latency_ms = max(0, (time.perf_counter_ns() - start_ns) // 1_000_000)
+
+    db.add(
+        InferenceLog(
+            id=uuid.uuid4().hex,
+            workspace_id=workspace_id,
+            model_id=model_id,
+            provider=provider,
+            stream=stream,
+            status_code=status_code,
+            latency_ms=latency_ms,
+        )
+    ) 
+    
+    await db.commit()
+
 @router.post("/chat/completions")
 async def chat_completions(
     payload: ChatCompletionRequest,
@@ -74,8 +101,13 @@ async def chat_completions(
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
     created = int(time.time())
 
+    start_ns = time.perf_counter_ns()
+
     if not payload.stream:
         reply = await provider.generate(payload.model, prompt)
+
+        await _record_usage(db, principal.workspace_id, model.id, model.provider, False, 200, start_ns)
+
         return {
             "id": completion_id,
             "object": "chat.completion",
@@ -113,6 +145,8 @@ async def chat_completions(
         }
         yield f"data: {json.dumps(stop_frame)}\n\n"
         yield "data: [DONE]\n\n"
+
+        await _record_usage(db, principal.workspace_id, model.id, model.provider, True, 200, start_ns)
 
     return StreamingResponse(
         event_stream(),
