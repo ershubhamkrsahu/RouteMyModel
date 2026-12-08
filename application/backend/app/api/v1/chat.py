@@ -1,10 +1,10 @@
 import json
 import time 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -18,6 +18,9 @@ import redis.asyncio as redis
 from app.core.ratelimit import enforce_workspace_rate_limit
 from app.core.redis import get_redis
 
+from app.core.config import settings
+from app.providers.openai_compat import OpenAICompatibleProvider
+
 router = APIRouter(tags=["inference"])
 
 class ChatMessage(BaseModel):
@@ -29,8 +32,24 @@ class ChatCompletionRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1)
     stream: bool = False
 
-def get_provider() -> InferenceProvider:
-    return DeterministicProvider()
+ProviderResolver = Callable[[str], InferenceProvider]
+
+def get_provider_resolver() -> ProviderResolver:
+    providers: dict[str, InferenceProvider] = {
+        "deterministic": DeterministicProvider(),
+        "local_openai": OpenAICompatibleProvider(base_url=settings.local_llm_base_url),
+    }
+
+    def resolve(provider_name: str) -> InferenceProvider:
+        provider = providers.get(provider_name)
+        if provider is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported provider '{provider_name}'"
+            )
+        return provider
+
+    return resolve
 
 def _extract_prompt(messages: list[ChatMessage]) -> str:
     for msg in reversed(messages):
@@ -42,13 +61,14 @@ def _extract_prompt(messages: list[ChatMessage]) -> str:
 async def chat_completions(
     payload: ChatCompletionRequest,
     principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
-    provider: Annotated[InferenceProvider, Depends(get_provider)],
+    resolve_provider: Annotated[ProviderResolver, Depends(get_provider_resolver)],
     db: Annotated[AsyncSession, Depends(get_db)],
     redis_client: Annotated[redis.Redis, Depends(get_redis)],
 ):
     # Enforce private-model ownership and workspace rate limit BEFORE ant provider work runs.
-    await authorize_model_access(payload.model, principal, db)
+    model = await authorize_model_access(payload.model, principal, db)
     await enforce_workspace_rate_limit(principal, redis_client)
+    provider = resolve_provider(model.provider)
 
     prompt = _extract_prompt(payload.messages)
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"

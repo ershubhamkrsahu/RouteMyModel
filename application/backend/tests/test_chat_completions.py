@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.api.v1.chat import get_provider
+from app.api.v1.chat import get_provider_resolver
 from app.core.database import Base, get_db
 from app.core.seed import hash_api_key
 from app.models.tenant import ApiKey, RegisteredModel, Workspace
@@ -15,6 +15,8 @@ from app.main import app
 from app.providers.deterministic import DeterministicProvider
 
 from app.core.redis import get_redis
+
+from fastapi import HTTPException
 
 class SpyProvider:
     def __init__(self):
@@ -94,7 +96,7 @@ def client_and_spy() -> tuple[TestClient, SpyProvider]: # pyright: ignore[report
     
     spy = SpyProvider()
     fake_redis = FakeRedis()
-    app.dependency_overrides[get_provider] = lambda: spy
+    app.dependency_overrides[get_provider_resolver] = lambda: (lambda _name: spy)
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_redis] = lambda: fake_redis
     try:
@@ -184,3 +186,9 @@ def test_chat_completions_rate_limit_returns_429(
     assert sixth.status_code == 429
     assert "Retry-After" in sixth.headers
     assert spy.calls == 5
+
+def test_unsupported_provider_raises_400() -> None:
+    resolver = get_provider_resolver()
+    with pytest.raises(HTTPException) as exc_info:
+        resolver("unknown-provider")
+    assert exc_info.value.status_code == 400
