@@ -24,4 +24,7 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
+    kafka_bootstrap_servers: str = "127.0.0.1:19092"
+    kafka_artifact_topic: str = "artifact.uploaded"
+
 settings = Settings()
