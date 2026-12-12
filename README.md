@@ -1,54 +1,55 @@
 # RouteMyModel
 
-A multi-tenant model registry and OpenAI-compatible inference gateway. RouteMyModel lets teams register models, issue workspace API keys, run chat completions, and upload GGUF artifacts through a quarantine and validation pipeline.
+RouteMyModel is a multi-tenant model registry and OpenAI-compatible inference gateway. Teams can register models, manage workspace API keys, run chat completions, and upload GGUF artifacts for validation.
 
-[![Open the live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://routemymodel.137.23.54.37.sslip.io) [![API documentation](https://img.shields.io/badge/API-Swagger-85a3ff)](https://routemymodel.137.23.54.37.sslip.io/docs)
+[![Live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://routemymodel.137.23.54.37.sslip.io) [![API docs](https://img.shields.io/badge/API-Swagger-85a3ff)](https://routemymodel.137.23.54.37.sslip.io/docs)
 
-**Live demo:** [routemymodel.137.23.54.37.sslip.io](https://routemymodel.137.23.54.37.sslip.io) · **API docs:** [Swagger UI](https://routemymodel.137.23.54.37.sslip.io/docs)
+**Demo:** [routemymodel.137.23.54.37.sslip.io](https://routemymodel.137.23.54.37.sslip.io) · **API reference:** [Swagger UI](https://routemymodel.137.23.54.37.sslip.io/docs)
 
-## How it works
+## System overview
 
-![RouteMyModel architecture](assets/diagrams/architecture.png)
+![RouteMyModel system architecture](diagrams/architecture.png)
 
-Requests pass through Caddy to the Next.js UI or FastAPI API. The API authenticates workspace keys, checks model access, applies Redis rate limits, and routes inference to the configured provider. Model uploads take a separate asynchronous path: MinIO quarantine, a Redpanda event, SHA-256 validation, then promotion to validated storage.
+The diagram shows the two main paths through the platform:
 
-## Diagrams
+- **Inference:** A browser or API client reaches the FastAPI service through Caddy. FastAPI authenticates the workspace key, checks model access, applies a Redis rate limit, and routes the request to the selected provider. PostgreSQL stores workspace keys, model records, and usage logs.
+- **Model artifacts:** An administrator uploads a GGUF file. MinIO holds it in quarantine while Redpanda signals the validation worker. The worker checks the SHA-256 digest and promotes a matching file to validated storage.
 
-These previews are PNG screenshots. The linked `.excalidraw` files remain editable in Excalidraw or the VS Code Excalidraw extension.
+## Inference request
 
-### Inference request
+![Inference request flow](diagrams/inference-flow.png)
 
-![Inference request flow](assets/diagrams/inference-flow.png)
+The client sends a prompt and workspace API key to `POST /v1/chat/completions`. FastAPI validates the key and workspace access first. Redis can reject a request with HTTP 429 when the workspace is over its rate limit. Otherwise, the provider generates a response as a regular response or an SSE token stream. PostgreSQL records the usage and latency for `GET /v1/usage`.
 
-[Open the editable inference diagram](sequence-user.excalidraw)
+Available providers are local GGUF inference, OpenAI-compatible local endpoints such as Ollama or vLLM, and a deterministic provider for demos and smoke tests.
 
-A request is authenticated and checked against workspace model access before inference. Redis can reject over-limit requests with HTTP 429. The provider returns JSON or streams SSE tokens; usage and latency are recorded in PostgreSQL.
+## Artifact validation
 
-### Artifact validation
+![Artifact validation flow](diagrams/artifact-pipeline.png)
 
-![Artifact validation flow](assets/diagrams/artifact-pipeline.png)
+The upload endpoint checks that the workspace owns the model before storing the file in MinIO quarantine. It publishes an `artifact.uploaded` event to Redpanda. The worker reads the file and verifies its SHA-256 digest:
 
-[Open the editable artifact diagram](sequence-admin.excalidraw)
+- When the digest matches, the worker moves the file to `validated/`, where the GGUF provider can use it.
+- When the digest does not match, promotion stops and the file remains in quarantine. The worker logs the validation failure.
 
-Uploads are stored in quarantine and validated by a background worker. A matching digest promotes the file; a mismatch stops promotion and leaves the file quarantined for inspection.
+## Workspace access
 
-### Workspace permissions
+![Workspace access and ownership](diagrams/workspace-access.png)
 
-![Workspace access](assets/diagrams/workspace-access.png)
+An API key identifies a workspace, not an individual user. Every valid key has the same workspace-level capabilities: browsing models, running completions, reviewing usage, managing workspace keys, and managing models owned by that workspace.
 
-[Open the editable workspace access diagram](use-case.excalidraw)
-
-Every valid key has the same workspace scope. Model ownership controls who can manage private models and upload artifacts; the API does not separate users from admins.
+Model ownership sets the access boundary. A workspace can manage its private models and upload their artifacts. Other authorized workspaces can call public models. The API does not currently define separate user and administrator roles.
 
 ## Features
 
-- **Workspace isolation:** API keys are stored as SHA-256 hashes. Private model access is limited to the owning workspace.
-- **OpenAI-compatible inference:** `POST /v1/chat/completions` supports JSON and server-sent event (SSE) responses.
-- **Provider routing:** deterministic demo provider, OpenAI-compatible local endpoints (such as Ollama or vLLM), and local GGUF inference.
-- **Artifact validation:** uploads go to MinIO quarantine, publish an `artifact.uploaded` event to Redpanda, and are promoted after SHA-256 verification.
-- **Rate limiting:** Redis enforces per-workspace request limits.
-- **Usage and health:** usage logs, `/health`, `/ready`, and Prometheus `/metrics` endpoints.
-- **Deployment options:** Docker Compose with Caddy, plus Kubernetes manifests for `kind`.
+- Workspace-scoped API keys stored as SHA-256 hashes
+- Private and public model registration with owner checks
+- OpenAI-compatible chat completions with regular and SSE responses
+- Provider routing for GGUF, OpenAI-compatible local services, and deterministic demos
+- Quarantined artifact uploads with asynchronous SHA-256 verification
+- Per-workspace Redis rate limiting
+- Usage logs, readiness checks, health endpoint, and Prometheus metrics
+- Docker Compose deployment with Caddy, plus Kubernetes manifests for `kind`
 
 ## Technology
 
@@ -56,9 +57,9 @@ Every valid key has the same workspace scope. Model ownership controls who can m
 | --- | --- |
 | Web app | Next.js 16, React 19, Tailwind CSS 4, Bun |
 | API | FastAPI, SQLAlchemy async, Alembic |
-| Data | PostgreSQL 16, Redis 7, MinIO |
+| Data and storage | PostgreSQL 16, Redis 7, MinIO |
 | Artifact events | Redpanda (Kafka API) and a Python validation worker |
-| Inference | llama-cpp-python, OpenAI-compatible HTTP providers, deterministic demo provider |
+| Inference | llama-cpp-python and OpenAI-compatible HTTP providers |
 | Deployment | Docker Compose, Caddy, Kubernetes (`kind`) |
 
 ## Run locally
@@ -73,20 +74,20 @@ docker compose exec backend uv run --no-dev alembic upgrade head
 docker compose exec backend uv run --no-dev python -m app.core.seed
 ```
 
-Open the UI at [http://127.0.0.1](http://127.0.0.1) and the API docs at [http://127.0.0.1/docs](http://127.0.0.1/docs). Seeded demo keys are for local development only.
+Open the dashboard at [http://127.0.0.1](http://127.0.0.1) and API docs at [http://127.0.0.1/docs](http://127.0.0.1/docs). Seeded keys are for local development only.
 
-For HTTPS, set `SITE_ADDRESS` in `application/docker/.env` to a public hostname and allow inbound ports 80 and 443. Caddy obtains and renews the TLS certificate.
+To enable HTTPS, set `SITE_ADDRESS` in `application/docker/.env` to a public hostname and allow inbound ports 80 and 443. Caddy obtains and renews the TLS certificate.
 
-### Local development
+### Run services separately
 
-Start the backing services:
+Start PostgreSQL, Redis, MinIO, and Redpanda:
 
 ```bash
 cd application/docker
 docker compose up -d --wait postgres redis minio redpanda
 ```
 
-In another terminal, install and start the API and artifact worker:
+Set up and start the API:
 
 ```bash
 cd application/backend
@@ -96,14 +97,14 @@ uv run python -m app.core.seed
 uv run uvicorn app.main:app --reload
 ```
 
-Run the worker in a separate terminal:
+Run the artifact worker in another terminal:
 
 ```bash
 cd application/backend
 uv run python -m app.workers.artifact_validator
 ```
 
-Start the web app in another terminal:
+Start the dashboard in another terminal:
 
 ```bash
 cd application/frontend
@@ -111,28 +112,11 @@ bun install
 bun dev
 ```
 
-The local UI runs at [http://localhost:3000](http://localhost:3000). It calls the API at `http://127.0.0.1:8000` by default; set `NEXT_PUBLIC_API_BASE_URL` to change that address.
-
-## Repository layout
-
-```text
-.
-├── README.md
-├── architecture.excalidraw       # Editable system map
-├── sequence-user.excalidraw      # Editable inference flow
-├── sequence-admin.excalidraw     # Editable artifact pipeline
-├── use-case.excalidraw           # Editable workspace access
-├── assets/diagrams/                # PNG previews embedded above
-└── application/
-    ├── backend/                  # FastAPI API, providers, worker, migrations and tests
-    ├── frontend/                 # Next.js dashboard
-    ├── docker/                   # Compose stack, Caddy config and environment example
-    └── k8s/                      # Kubernetes manifests
-```
+The dashboard runs at [http://localhost:3000](http://localhost:3000) and uses `http://127.0.0.1:8000` for the API by default. Set `NEXT_PUBLIC_API_BASE_URL` to use a different API origin.
 
 ## Kubernetes
 
-The manifests target a local `kind` cluster. Apply the namespace, API, backing services, and worker:
+The manifests target a local `kind` cluster:
 
 ```bash
 kubectl apply -f application/k8s/00-namespace.yaml
@@ -140,6 +124,19 @@ kubectl apply -f application/k8s/10-backend.yaml
 kubectl apply -f application/k8s/20-backing-services.yaml
 kubectl apply -f application/k8s/30-worker.yaml
 kubectl -n routemymodel wait --for=condition=ready pod -l app=backend --timeout=120s
+```
+
+## Repository layout
+
+```text
+.
+├── README.md
+├── diagrams/                 # PNG diagrams shown above
+└── application/
+    ├── backend/              # API, inference providers, worker, migrations, tests
+    ├── frontend/             # Next.js dashboard
+    ├── docker/               # Compose stack, Caddy config, environment example
+    └── k8s/                  # Kubernetes manifests
 ```
 
 ## Checks
@@ -150,4 +147,4 @@ bun run --cwd application/frontend build
 bun run --cwd application/frontend lint
 ```
 
-The GitHub Actions workflow runs the backend tests and frontend build on pushes and pull requests.
+GitHub Actions runs the backend tests and frontend build on pushes and pull requests.
