@@ -125,13 +125,24 @@ services:
       context: ../frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000
+        NEXT_PUBLIC_API_BASE_URL: ""
     container_name: routemymodel-frontend
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
       backend:
         condition: service_healthy
+    restart: unless-stopped
+  nginx:
+    image: nginx:alpine
+    container_name: routemymodel-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - frontend
     restart: unless-stopped
 volumes:
   pg_data:
