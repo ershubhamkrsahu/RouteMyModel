@@ -13,7 +13,7 @@ from app.models.tenant import ApiKey, Workspace
 
 
 @pytest.fixture
-def keys_client() -> TestClient:
+def keys_client() -> TestClient: # pyright: ignore[reportInvalidTypeForm]
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False},

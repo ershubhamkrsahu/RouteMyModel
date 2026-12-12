@@ -32,6 +32,18 @@ class FakeS3Client:
     def put_object(self, Bucket: str, Key: str, Body: bytes, Metadata: dict[str, str]) -> None:
         self.objects[(Bucket, Key)] = {"body": Body, "metadata": Metadata}
 
+    def list_objects_v2(self, Bucket: str, Prefix: str) -> dict:
+        contents = [
+            {
+                "Key": key,
+                "Size": len(val["body"]),
+                "LastModified": "2026-12-12T10:00:00Z",
+            }
+            for (b, key), val in self.objects.items()
+            if b == Bucket and key.startswith(Prefix)
+        ]
+        return {"Contents": contents}
+
 class FakeEventPublisher:
     def __init__(self, sink: list[dict]) -> None:
         self._sink = sink
@@ -161,3 +173,32 @@ def test_path_traversal_filename_is_sanitized(
     )
     assert resp.status_code == 201
     assert resp.json()["key"] == "quarantine/ws-alpha/private-echo-v1/hack.gguf"
+
+
+def test_list_artifacts_respects_model_isolation(
+    artifact_client: tuple[TestClient, FakeS3Client],
+) -> None:
+    client, _ = artifact_client
+    upload = client.post(
+        "/v1/models/private-echo-v1/artifacts",
+        headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+        files={"file": ("model.gguf", b"gguf-bytes", "application/octet-stream")},
+    )
+    assert upload.status_code == 201
+
+    owner_list = client.get(
+        "/v1/models/private-echo-v1/artifacts",
+        headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+    )
+    assert owner_list.status_code == 200
+    items = owner_list.json()
+    assert len(items) == 1
+    assert items[0]["filename"] == "model.gguf"
+    assert items[0]["status"] == "quarantine"
+    assert items[0]["size_bytes"] == 10
+
+    other_list = client.get(
+        "/v1/models/private-echo-v1/artifacts",
+        headers={"Authorization": "Bearer rmm_ws_beta_key"},
+    )
+    assert other_list.status_code == 403

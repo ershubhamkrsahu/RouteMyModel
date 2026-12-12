@@ -58,3 +58,32 @@ def upload_artifact(
         "sha256": sha256_hex,
         "size_bytes": len(data),
     }
+
+
+def list_model_artifacts(
+    client,
+    workspace_id: str,
+    model_id: str,
+) -> list[dict[str, str | int]]:
+    """List quarantined and validated artifacts for a model in MinIO/S3."""
+    items: list[dict[str, str | int]] = []
+    for stage in ("validated", "quarantine"):
+        prefix = f"{stage}/{workspace_id}/{model_id}/"
+        try:
+            resp = client.list_objects_v2(Bucket=settings.s3_bucket, Prefix=prefix)
+        except ClientError:
+            continue
+        for obj in resp.get("Contents", []):
+            key = obj["Key"]
+            items.append(
+                {
+                    "key": key,
+                    "filename": Path(key).name,
+                    "status": stage,
+                    "size_bytes": int(obj["Size"]),
+                    "last_modified": obj["LastModified"].isoformat()
+                    if hasattr(obj["LastModified"], "isoformat")
+                    else str(obj["LastModified"]),
+                }
+            )
+    return items

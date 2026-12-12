@@ -27,6 +27,14 @@ interface ReadyResponse {
   checks?: Record<string, string>;
 }
 
+interface ModelArtifact {
+  key: string;
+  filename: string;
+  status: string;
+  size_bytes: number;
+  last_modified: string;
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -47,10 +55,11 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
 
   const [newModelId, setNewModelId] = useState("");
-  const [newProvider, setNewProvider] = useState<"deterministic" | "local_openai">("deterministic");
+  const [newProvider, setNewProvider] = useState<"deterministic" | "local_openai" | "gguf">("gguf");
   const [newIsPublic, setNewIsPublic] = useState(false);
   const [registering, setRegistering] = useState(false);
 
+  const [artifacts, setArtifacts] = useState<ModelArtifact[]>([]);
   const [artifactFile, setArtifactFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -96,6 +105,30 @@ export default function DashboardPage() {
     }
   }, [authHeaders]);
 
+  const loadArtifacts = useCallback(
+    async (modelId: string) => {
+      if (!modelId) {
+        setArtifacts([]);
+        return;
+      }
+      try {
+        const res = await fetch(
+          `${API_BASE}/v1/models/${encodeURIComponent(modelId)}/artifacts`,
+          { headers: { Authorization: `Bearer ${apiKey.trim()}` } }
+        );
+        if (!res.ok) {
+          setArtifacts([]);
+          return;
+        }
+        const data: ModelArtifact[] = await res.json();
+        setArtifacts(data);
+      } catch {
+        setArtifacts([]);
+      }
+    },
+    [apiKey]
+  );
+
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -105,6 +138,16 @@ export default function DashboardPage() {
       active = false;
     };
   }, [loadWorkspaceData]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadArtifacts(selectedModel);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedModel, loadArtifacts]);
 
   const avgLatencyMs = useMemo(() => {
     if (usage.length === 0) return 0;
@@ -179,6 +222,24 @@ export default function DashboardPage() {
     }
   };
 
+  const handleSwitchProvider = async (
+    modelId: string,
+    provider: "deterministic" | "local_openai" | "gguf"
+  ) => {
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/v1/models/${encodeURIComponent(modelId)}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ provider }),
+      });
+      if (!res.ok) throw new Error(`Update HTTP ${res.status}: ${await res.text()}`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update provider");
+    }
+  };
+
   const handleUploadArtifact = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!artifactFile || uploading) return;
@@ -203,6 +264,10 @@ export default function DashboardPage() {
       );
       setArtifactFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
+      await loadArtifacts(selectedModel);
+      setTimeout(() => {
+        void loadArtifacts(selectedModel);
+      }, 2500);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to upload artifact");
     } finally {
@@ -500,10 +565,11 @@ export default function DashboardPage() {
                   <select
                     value={newProvider}
                     onChange={(e) =>
-                      setNewProvider(e.target.value as "deterministic" | "local_openai")
+                      setNewProvider(e.target.value as "deterministic" | "local_openai" | "gguf")
                     }
                     className="bg-[#07090d] border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200"
                   >
+                    <option value="gguf">gguf (llama.cpp)</option>
                     <option value="deterministic">deterministic</option>
                     <option value="local_openai">local_openai</option>
                   </select>
@@ -609,6 +675,67 @@ export default function DashboardPage() {
                   {uploadResult}
                 </div>
               )}
+
+              <div className="pt-3 border-t border-zinc-800/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Stored Artifacts ({artifacts.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => loadArtifacts(selectedModel)}
+                    className="text-[11px] text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                  >
+                    Refresh
+                  </button>
+                </div>
+
+                {artifacts.length === 0 ? (
+                  <div className="text-[11px] text-zinc-500 py-2">
+                    No artifacts uploaded for <span className="font-mono">{selectedModel}</span> yet.
+                  </div>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {artifacts.map((art) => (
+                      <li
+                        key={art.key}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#07090d] px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-mono text-zinc-200 truncate">{art.filename}</div>
+                          <div className="text-[11px] text-zinc-500">{formatBytes(art.size_bytes)}</div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-mono ${
+                            art.status === "validated"
+                              ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                              : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                          }`}
+                        >
+                          {art.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {(() => {
+                  const activeModel = models.find((m) => m.id === selectedModel);
+                  const hasGguf = artifacts.some((a) => a.filename.toLowerCase().endsWith(".gguf"));
+                  if (activeModel && activeModel.provider !== "gguf" && hasGguf) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleSwitchProvider(activeModel.id, "gguf")}
+                        className="w-full rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs font-medium px-3 py-1.5 transition cursor-pointer"
+                      >
+                        Switch {activeModel.id} to GGUF Runner
+                      </button>
+                    );
+                  }
+                  return null;
+                })()}
+              </div>
             </form>
           </div>
 

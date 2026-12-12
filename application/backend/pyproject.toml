@@ -10,6 +10,7 @@ dependencies = [
     "boto3>=1.44.19",
     "fastapi>=0.115.0",
     "httpx>=0.29.0",
+    "llama-cpp-python>=0.3.38",
     "prometheus-fastapi-instrumentator>=8.1.1",
     "pydantic-settings>=2.16.4",
     "python-multipart>=0.0.34",
@@ -27,3 +28,10 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[[tool.uv.index]]
+url = "https://abetlen.github.io/llama-cpp-python/whl/cpu"
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true

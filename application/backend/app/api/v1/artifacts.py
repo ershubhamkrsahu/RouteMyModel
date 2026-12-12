@@ -4,9 +4,9 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import WorkspacePrincipal, require_workspace
+from app.core.auth import WorkspacePrincipal, authorize_model_access, require_workspace
 from app.core.database import get_db
-from app.core.storage import get_s3_client, upload_artifact
+from app.core.storage import get_s3_client, list_model_artifacts, upload_artifact
 from app.models.tenant import RegisteredModel
 
 from app.core.config import settings
@@ -61,3 +61,18 @@ async def upload_model_artifact(
         {**res, "workspace_id": principal.workspace_id, "model_id": model_id}
     )
     return res
+
+
+@router.get("/models/{model_id}/artifacts")
+async def get_model_artifacts(
+    model_id: str,
+    principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    s3_client: Annotated[Any, Depends(get_s3_client)],
+) -> list[dict[str, str | int]]:
+    model = await authorize_model_access(model_id, principal, db)
+    return list_model_artifacts(
+        s3_client,
+        workspace_id=model.owner_workspace_id,
+        model_id=model.id,
+    )

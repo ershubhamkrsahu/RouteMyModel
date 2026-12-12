@@ -13,8 +13,13 @@ router = APIRouter(tags=["models"])
 
 class ModelCreateRequest(BaseModel):
     id: str = Field(min_length=1, max_length=128)
-    provider: Literal["deterministic", "local_openai"] = "deterministic"
+    provider: Literal["deterministic", "local_openai", "gguf"] = "deterministic"
     is_public: bool = False
+
+
+class ModelUpdateRequest(BaseModel):
+    provider: Literal["deterministic", "local_openai", "gguf"] | None = None
+    is_public: bool | None = None
 
 class ModelReponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -89,3 +94,31 @@ async def delete_model(
 
     await db.delete(model)
     await db.commit()
+
+
+@router.patch("/models/{model_id}", response_model=ModelReponse)
+async def update_model(
+    model_id: str,
+    payload: ModelUpdateRequest,
+    principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RegisteredModel:
+    result = await db.execute(select(RegisteredModel).where(RegisteredModel.id == model_id))
+    model = result.scalar_one_or_none()
+    if model is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Model '{model_id}' not found",
+        )
+    if model.owner_workspace_id != principal.workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the owning workspace can update this model",
+        )
+    if payload.provider is not None:
+        model.provider = payload.provider
+    if payload.is_public is not None:
+        model.is_public = payload.is_public
+    await db.commit()
+    await db.refresh(model)
+    return model

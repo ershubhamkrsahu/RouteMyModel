@@ -19,6 +19,7 @@ from app.core.ratelimit import enforce_workspace_rate_limit
 from app.core.redis import get_redis
 
 from app.core.config import settings
+from app.providers.gguf_local import GGUFLocalProvider
 from app.providers.openai_compat import OpenAICompatibleProvider
 
 from app.models.usage import InferenceLog
@@ -37,10 +38,14 @@ class ChatCompletionRequest(BaseModel):
 
 ProviderResolver = Callable[[str], InferenceProvider]
 
+_gguf_provider = GGUFLocalProvider()
+
+
 def get_provider_resolver() -> ProviderResolver:
     providers: dict[str, InferenceProvider] = {
         "deterministic": DeterministicProvider(),
         "local_openai": OpenAICompatibleProvider(base_url=settings.local_llm_base_url),
+        "gguf": _gguf_provider,
     }
 
     def resolve(provider_name: str) -> InferenceProvider:
