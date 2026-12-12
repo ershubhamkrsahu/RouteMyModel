@@ -4,7 +4,11 @@
 
 - **Live Public Demo:** https://routemymodel.137.23.54.37.sslip.io
 - **Swagger API Docs:** https://routemymodel.137.23.54.37.sslip.io/docs
-- **System Design Diagram:** Open [architecture.excalidraw](./architecture.excalidraw) in [Excalidraw](https://excalidraw.com) or the VS Code Excalidraw extension.
+- **Excalidraw Diagrams** (open in [Excalidraw](https://excalidraw.com) or the VS Code Excalidraw extension):
+  - [architecture.excalidraw](./architecture.excalidraw) — Full System Architecture
+  - [use-case.excalidraw](./use-case.excalidraw) — UML Use Case Diagram
+  - [sequence-user.excalidraw](./sequence-user.excalidraw) — Sequence Diagram (Workspace User / Employee)
+  - [sequence-admin.excalidraw](./sequence-admin.excalidraw) — Sequence Diagram (Workspace Admin / Owner)
 
 ---
 
