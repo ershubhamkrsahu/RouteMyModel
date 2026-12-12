@@ -1,0 +1,12 @@
+{$SITE_ADDRESS::80} {
+    @backend path /v1/* /health /ready /docs /openapi.json
+    handle @backend {
+        reverse_proxy backend:8000 {
+            flush_interval -1
+        }
+    }
+
+    handle {
+        reverse_proxy frontend:3000
+    }
+}

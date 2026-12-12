@@ -133,17 +133,24 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
-  nginx:
-    image: nginx:alpine
-    container_name: routemymodel-nginx
+  caddy:
+    image: caddy:alpine
+    container_name: routemymodel-caddy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
       - "80:80"
+      - "443:443"
     volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on:
       - backend
       - frontend
     restart: unless-stopped
 volumes:
+  caddy_data:
+  caddy_config:
   pg_data:
   minio_data:
