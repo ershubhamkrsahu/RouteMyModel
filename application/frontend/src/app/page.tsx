@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
@@ -39,6 +39,7 @@ export default function DashboardPage() {
 
   const [artifactFile, setArtifactFile] = useState<File | null>(null);
   const [uploadResult, setUploadResult] = useState<string | null>(null);
+  const [mintedKey, setMintedKey] = useState<string | null>(null);
 
   const authHeaders = useCallback(
     () => ({
@@ -61,13 +62,33 @@ export default function DashboardPage() {
       const uData: UsageLog[] = await uRes.json();
       setModels(mData);
       setUsage(uData);
-      if (mData.length > 0 && !mData.some((m) => m.id === selectedModel)) {
-        setSelectedModel(mData[0].id);
+      if (mData.length > 0) {
+        setSelectedModel((prev) => (mData.some((m) => m.id === prev) ? prev : mData[0].id));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load workspace data");
     }
-  }, [authHeaders, selectedModel]);
+  }, [authHeaders]);
+
+  useEffect(() => {
+    loadWorkspaceData();
+  }, [loadWorkspaceData]);
+
+  const handleMintKey = async () => {
+    setError(null);
+    setMintedKey(null);
+    try {
+      const res = await fetch(`${API_BASE}/v1/keys`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey.trim()}` },
+      });
+      if (!res.ok) throw new Error(`Key HTTP ${res.status}: ${await res.text()}`);
+      const data = await res.json();
+      setMintedKey(data.api_key);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create API key");
+    }
+  };
 
   const handleRegisterModel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,19 +206,40 @@ export default function DashboardPage() {
             <h1 className="text-2xl font-bold tracking-tight">RouteMyModel</h1>
             <p className="text-sm text-zinc-400">Multi-tenant inference control plane &amp; playground</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setApiKey("rmm_ws_alpha_key")}
+              className="bg-zinc-800 hover:bg-zinc-700 text-xs px-2.5 py-1.5 rounded"
+            >
+              Demo A
+            </button>
+            <button
+              type="button"
+              onClick={() => setApiKey("rmm_ws_beta_key")}
+              className="bg-zinc-800 hover:bg-zinc-700 text-xs px-2.5 py-1.5 rounded"
+            >
+              Demo B
+            </button>
             <input
               type="text"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Workspace API Key"
-              className="bg-zinc-900 border border-zinc-700 rounded px-3 py-1.5 text-sm w-56"
+              className="bg-zinc-900 border border-zinc-700 rounded px-3 py-1.5 text-sm w-48"
             />
             <button
               onClick={loadWorkspaceData}
               className="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-3 py-1.5 rounded"
             >
-              Load Workspace
+              Load
+            </button>
+            <button
+              type="button"
+              onClick={handleMintKey}
+              className="bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium px-3 py-1.5 rounded"
+            >
+              + New Key
             </button>
           </div>
         </header>
@@ -205,6 +247,12 @@ export default function DashboardPage() {
         {error && (
           <div className="bg-red-950/60 border border-red-700 text-red-200 px-4 py-3 rounded text-sm">
             {error}
+          </div>
+        )}
+
+        {mintedKey && (
+          <div className="bg-emerald-950/60 border border-emerald-700 text-emerald-200 px-4 py-3 rounded text-sm font-mono">
+            New API key (copy now): {mintedKey}
           </div>
         )}
 
