@@ -1,4 +1,24 @@
 services:
+  redpanda:
+    image: redpandadata/redpanda:latest
+    container_name: routemymodel-redpanda
+    command: 
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=512M
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://127.0.0.1:19092
+    ports:
+      - "127.0.0.1:19092:19092"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   minio:
     image: cgr.dev/chainguard/minio:latest
     container_name: routemymodel-minio
@@ -54,6 +74,7 @@ services:
       S3_ENDPOINT_URL: http://minio:9000
       S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change_me_local_dev}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
