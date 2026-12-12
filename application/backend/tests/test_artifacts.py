@@ -12,12 +12,13 @@ from app.core.seed import hash_api_key
 from app.core.storage import get_s3_client
 from app.main import app
 from app.models.tenant import ApiKey, RegisteredModel, Workspace
-
+from app.core.events import get_event_publisher
 
 class FakeS3Client:
     def __init__(self) -> None:
         self.buckets: set[str] = set()
         self.objects: dict[tuple[str, str], dict] = {}
+        self.published: list[dict] = []
 
     def head_bucket(self, Bucket: str) -> None:
         if Bucket not in self.buckets:
@@ -31,9 +32,15 @@ class FakeS3Client:
     def put_object(self, Bucket: str, Key: str, Body: bytes, Metadata: dict[str, str]) -> None:
         self.objects[(Bucket, Key)] = {"body": Body, "metadata": Metadata}
 
+class FakeEventPublisher:
+    def __init__(self, sink: list[dict]) -> None:
+        self._sink = sink
+
+    async def publish(self, topic: str, key: str, payload: dict) -> None:
+        self._sink.append({"topic": topic, "key": key, "payload": payload})
 
 @pytest.fixture
-def artifact_client() -> tuple[TestClient, FakeS3Client]:
+def artifact_client() -> tuple[TestClient, FakeS3Client]: # type: ignore
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -84,8 +91,10 @@ def artifact_client() -> tuple[TestClient, FakeS3Client]:
             yield session
 
     fake_s3 = FakeS3Client()
+    fake_events = FakeEventPublisher(fake_s3.published)
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_s3_client] = lambda: fake_s3
+    app.dependency_overrides[get_event_publisher] = lambda: fake_events
     try:
         yield TestClient(app), fake_s3
     finally:
@@ -110,7 +119,9 @@ def test_owner_uploads_artifact_to_quarantine(
     assert body["sha256"] == expected_sha
     assert body["size_bytes"] == len(payload)
     assert s3.objects[(body["bucket"], body["key"])]["body"] == payload
-
+    assert len(s3.published) == 1
+    assert s3.published[0]["topic"] == "artifact.uploaded"
+    assert s3.published[0]["payload"]["key"] == body["key"]
 
 def test_other_workspace_cannot_upload_even_to_public_model(
     artifact_client: tuple[TestClient, FakeS3Client],
@@ -123,6 +134,7 @@ def test_other_workspace_cannot_upload_even_to_public_model(
     )
     assert resp.status_code == 403
     assert len(s3.objects) == 0
+    assert len(s3.published) == 0
 
 
 def test_empty_artifact_rejected_with_400(

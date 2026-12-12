@@ -9,6 +9,9 @@ from app.core.database import get_db
 from app.core.storage import get_s3_client, upload_artifact
 from app.models.tenant import RegisteredModel
 
+from app.core.config import settings
+from app.core.events import EventPublisher, get_event_publisher
+
 router = APIRouter(tags=["artifacts"])
 
 @router.post("/models/{model_id}/artifacts", status_code=status.HTTP_201_CREATED)
@@ -17,6 +20,7 @@ async def upload_model_artifact(
     principal: Annotated[WorkspacePrincipal, Depends(require_workspace)],
     db: Annotated[AsyncSession, Depends(get_db)],
     s3_client: Annotated[Any, Depends(get_s3_client)],
+    publisher: Annotated[EventPublisher, Depends(get_event_publisher)],
     file: UploadFile = File(...),
 ) -> dict[str, str | int]:
     result = await db.execute(select(RegisteredModel).where(RegisteredModel.id == model_id))
@@ -38,7 +42,7 @@ async def upload_model_artifact(
     data = await file.read()
 
     try:
-        return upload_artifact(
+        res = upload_artifact(
             s3_client,
             workspace_id=principal.workspace_id,
             model_id=model_id,
@@ -50,3 +54,10 @@ async def upload_model_artifact(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc)
         ) from exc
+
+    await publisher.publish(
+        settings.kafka_artifact_topic,
+        principal.workspace_id,
+        {**res, "workspace_id": principal.workspace_id, "model_id": model_id}
+    )
+    return res
