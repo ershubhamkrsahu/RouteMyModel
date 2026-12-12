@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artifact-validator
+  namespace: routemymodel
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: artifact-validator
+  template:
+    metadata:
+      labels:
+        app: artifact-validator
+    spec:
+      containers:
+        - name: artifact-validator
+          image: routemymodel-backend:dev
+          imagePullPolicy: IfNotPresent
+          command: ["uv", "run", "--no-dev", "python", "-m", "app.workers.artifact_validator"]
+          envFrom:
+            - configMapRef:
+                name: backend-config
+            - secretRef:
+                name: routemymodel-secrets
