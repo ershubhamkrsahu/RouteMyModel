@@ -12,6 +12,8 @@ from app.api.v1.artifacts import router as artifact_router
 from app.api.v1.chat import router as chat_router
 from app.api.v1.models import router as models_router
 from app.api.v1.usage import router as usage_router
+from app.api.v1.keys import router as keys_router
+
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.redis import get_redis
@@ -28,6 +30,7 @@ app.include_router(chat_router, prefix="/v1")
 app.include_router(artifact_router, prefix="/v1")
 app.include_router(models_router, prefix="/v1")
 app.include_router(usage_router, prefix="/v1")
+app.include_router(keys_router, prefix="/v1")
 
 
 @app.get("/health")
