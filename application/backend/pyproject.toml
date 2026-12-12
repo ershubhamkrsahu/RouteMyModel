@@ -10,6 +10,7 @@ dependencies = [
     "boto3>=1.44.19",
     "fastapi>=0.115.0",
     "httpx>=0.29.0",
+    "prometheus-fastapi-instrumentator>=8.1.1",
     "pydantic-settings>=2.16.4",
     "python-multipart>=0.0.34",
     "redis>=8.2.0",

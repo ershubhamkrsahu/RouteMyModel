@@ -19,6 +19,8 @@ from app.core.database import get_db
 from app.core.redis import get_redis
 from app.core.storage import get_s3_client
 
+from prometheus_fastapi_instrumentator import Instrumentator
+
 app = FastAPI(title="RouteMyModel", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
@@ -31,7 +33,7 @@ app.include_router(artifact_router, prefix="/v1")
 app.include_router(models_router, prefix="/v1")
 app.include_router(usage_router, prefix="/v1")
 app.include_router(keys_router, prefix="/v1")
-
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 @app.get("/health")
 async def health() -> dict[str, str]:
