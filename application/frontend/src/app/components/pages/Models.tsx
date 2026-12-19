@@ -2,6 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  Input,
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+  Progress,
+  RadioGroup,
+  RadioGroupItem,
+  Separator,
+  Skeleton,
+  Window,
+} from "@bruceblay/materia-ui";
 import Icon from "../Icon";
 import Select from "../Select";
 import Drawer from "../Drawer";
@@ -32,12 +51,22 @@ function statusLabel(status: string) {
   return "Cleanup pending";
 }
 
+function statusVariant(status: string): "cyan" | "yellow" | "destructive" {
+  if (status === "active") return "cyan";
+  if (status === "deleting") return "destructive";
+  return "yellow";
+}
+
 function statusClass(status: string) {
-  return status === "active" ? "active" : status === "deleting" ? "failed" : "pending";
+  return status === "active"
+    ? "active"
+    : status === "deleting"
+      ? "failed"
+      : "pending";
 }
 
 export default function Models() {
-  const { connection, request, refresh } = useWorkspace();
+  const { connection, request, refresh, notify } = useWorkspace();
   const models = useResource<Model[]>("/models", []);
   const [selectedId, setSelectedId] = useState("");
   const [search, setSearch] = useState("");
@@ -47,12 +76,11 @@ export default function Models() {
   const [ownership, setOwnership] = useState("");
   const [sort, setSort] = useState("id");
   const [view, setView] = useState<View>("grid");
-  const [filterOpen, setFilterOpen] = useState(false);
   const [register, setRegister] = useState(false);
+  const [regVisibility, setRegVisibility] = useState("private");
   const [deleting, setDeleting] = useState<Model | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
 
   const visible = models.data
@@ -72,6 +100,7 @@ export default function Models() {
         ? a.id.localeCompare(b.id)
         : b.created_at.localeCompare(a.created_at),
     );
+
   const selected =
     visible.find((model) => model.id === selectedId) ?? visible[0];
   const owner = (model: Model) =>
@@ -89,12 +118,39 @@ export default function Models() {
     value: string;
     clear: () => void;
   }[] = [
-    { key: "runtime", label: runtimeLabel(runtime), value: runtime, clear: () => setRuntime("") },
-    { key: "visibility", label: visibility === "public" ? "Public" : "Private", value: visibility, clear: () => setVisibility("") },
-    { key: "ownership", label: "Owned by workspace", value: ownership, clear: () => setOwnership("") },
-    { key: "status", label: statusFilter === "active" ? "Registered" : "Cleanup pending", value: statusFilter, clear: () => setStatusFilter("") },
-    { key: "sort", label: sort === "id" ? "Identifier A–Z" : "Newest first", value: sort === "id" ? "" : "created", clear: () => setSort("id") },
+    {
+      key: "runtime",
+      label: runtimeLabel(runtime),
+      value: runtime,
+      clear: () => setRuntime(""),
+    },
+    {
+      key: "visibility",
+      label: visibility === "public" ? "Public" : "Private",
+      value: visibility,
+      clear: () => setVisibility(""),
+    },
+    {
+      key: "ownership",
+      label: "Owned by workspace",
+      value: ownership,
+      clear: () => setOwnership(""),
+    },
+    {
+      key: "status",
+      label: statusFilter === "active" ? "Registered" : "Cleanup pending",
+      value: statusFilter,
+      clear: () => setStatusFilter(""),
+    },
+    {
+      key: "sort",
+      label: sort === "id" ? "Identifier A–Z" : "Newest first",
+      value: sort === "id" ? "" : "created",
+      clear: () => setSort("id"),
+    },
   ];
+
+  const activeFilterCount = filters.filter((item) => item.value).length;
 
   function clearFilter(key: FilterKey) {
     filters.find((filter) => filter.key === key)?.clear();
@@ -113,16 +169,18 @@ export default function Models() {
           body: JSON.stringify({
             id: values.get("id"),
             provider: values.get("provider"),
-            is_public: values.get("visibility") === "public",
+            is_public: regVisibility === "public",
           }),
         }),
       );
       setSelectedId(model.id);
       setRegister(false);
       setDirty(false);
+      setRegVisibility("private");
       models.reload();
-      setNotice(
-        "Model registered. Select a file to upload for GGUF inference.",
+      notify(
+        "Model registered",
+        "Select a file to upload for GGUF inference.",
       );
     } catch (e) {
       setError((e as Error).message);
@@ -142,7 +200,7 @@ export default function Models() {
         }),
       );
       models.reload();
-      setNotice("Model updated.");
+      notify("Model updated", model.id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -153,7 +211,7 @@ export default function Models() {
   async function copyId(model: Model) {
     try {
       await navigator.clipboard.writeText(model.id);
-      setNotice("Model ID copied.");
+      notify("Model ID copied", model.id);
     } catch {
       setError("Clipboard unavailable. Select and copy the model ID.");
     }
@@ -168,8 +226,8 @@ export default function Models() {
           <p>Registered models, runtimes and validated artifacts.</p>
         </div>
         <div className="actions">
-          <button
-            className="btn--primary"
+          <Button
+            type="button"
             onClick={() => {
               setError("");
               setRegister(true);
@@ -177,93 +235,184 @@ export default function Models() {
           >
             <Icon name="plus" />
             Register model
-          </button>
+          </Button>
         </div>
       </div>
 
-      {notice && (
-        <div className="toast-stack"><div className="toast ok" role="status">
-          <span>{notice}</span>
-          <button
-            className="icon-button btn--sm"
-            onClick={() => setNotice("")}
-            aria-label="Dismiss notification"
-          >
-            <Icon name="close" />
-          </button>
-        </div></div>
-      )}
       {(error || models.error) && (
-        <div className="notice error" role="alert">
-          <span>{error || models.error}</span>
-          <button className="btn--sm" onClick={models.reload}>
-            Retry
-          </button>
-        </div>
+        <Alert variant="destructive" style={{ marginBottom: 18 }}>
+          <AlertDescription>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <span>{error || models.error}</span>
+              <Button type="button" size="sm" onClick={models.reload}>
+                Retry
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
       )}
 
       <div className="split">
         <div className="catalog-col">
           <div className="toolbar">
             <label className="search-field">
-              <Icon name="search" />
-              <input
+              <Icon name="search" size={16} />
+              <Input
                 aria-label="Search model identifiers"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search models…"
               />
             </label>
-            <div className="filter-wrap"><button aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>Filters {filters.filter((item) => item.value).length || ""}</button>{filterOpen && <div className="filter-pop">
-            <Select label="Filter runtime" value={runtime} onChange={setRuntime} options={[{ value: "", label: "All runtimes" }, { value: "gguf", label: "GGUF" }, { value: "deterministic", label: "Deterministic" }, { value: "local_openai", label: "OpenAI compatible" }]} />
-            <Select label="Filter visibility" value={visibility} onChange={setVisibility} options={[{ value: "", label: "All visibility" }, { value: "private", label: "Private" }, { value: "public", label: "Public" }]} />
-            <Select label="Filter ownership" value={ownership} onChange={setOwnership} options={[{ value: "", label: "All accessible" }, { value: "owned", label: "Owned by workspace" }]} />
-            <Select label="Filter status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "", label: "All statuses" }, { value: "active", label: "Registered" }, { value: "pending", label: "Cleanup pending" }]} />
-            <button className="btn--sm" onClick={() => setFilterOpen(false)}>Done</button>
-            </div>}</div>
-            <Select label="Sort models" value={sort} onChange={setSort} options={[{ value: "id", label: "Identifier A–Z" }, { value: "created", label: "Newest first" }]} />
-            <div className="view-switch" aria-label="Catalog view">
-              <button aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}>
+
+            <Popover>
+              <PopoverTrigger>
+                Filters {activeFilterCount ? `(${activeFilterCount})` : ""}
+              </PopoverTrigger>
+              <PopoverContent>
+                <div className="form-stack">
+                  <div className="field">
+                    <span>Runtime</span>
+                    <Select
+                      label="Filter runtime"
+                      value={runtime}
+                      onChange={setRuntime}
+                      options={[
+                        { value: "", label: "All runtimes" },
+                        { value: "gguf", label: "GGUF" },
+                        { value: "deterministic", label: "Deterministic" },
+                        {
+                          value: "local_openai",
+                          label: "OpenAI compatible",
+                        },
+                      ]}
+                    />
+                  </div>
+                  <div className="field">
+                    <span>Visibility</span>
+                    <Select
+                      label="Filter visibility"
+                      value={visibility}
+                      onChange={setVisibility}
+                      options={[
+                        { value: "", label: "All visibility" },
+                        { value: "private", label: "Private" },
+                        { value: "public", label: "Public" },
+                      ]}
+                    />
+                  </div>
+                  <div className="field">
+                    <span>Ownership</span>
+                    <Select
+                      label="Filter ownership"
+                      value={ownership}
+                      onChange={setOwnership}
+                      options={[
+                        { value: "", label: "All accessible" },
+                        { value: "owned", label: "Owned by workspace" },
+                      ]}
+                    />
+                  </div>
+                  <div className="field">
+                    <span>Status</span>
+                    <Select
+                      label="Filter status"
+                      value={statusFilter}
+                      onChange={setStatusFilter}
+                      options={[
+                        { value: "", label: "All statuses" },
+                        { value: "active", label: "Registered" },
+                        { value: "pending", label: "Cleanup pending" },
+                      ]}
+                    />
+                  </div>
+                  <PopoverClose>Done</PopoverClose>
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            <Select
+              label="Sort models"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: "id", label: "Identifier A–Z" },
+                { value: "created", label: "Newest first" },
+              ]}
+            />
+
+            <div className="view-switch" role="group" aria-label="Catalog view">
+              <Button
+                type="button"
+                size="sm"
+                variant={view === "grid" ? "window" : "ghost"}
+                className="icon-button"
+                aria-label="Grid view"
+                aria-pressed={view === "grid"}
+                onClick={() => setView("grid")}
+              >
                 <Icon name="overview" size={16} />
-              </button>
-              <button aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")}>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={view === "list" ? "window" : "ghost"}
+                className="icon-button"
+                aria-label="List view"
+                aria-pressed={view === "list"}
+                onClick={() => setView("list")}
+              >
                 <Icon name="usage" size={16} />
-              </button>
+              </Button>
             </div>
           </div>
 
-          <div className="chips">
-            {search && (
-              <span className="chip">
-                “{search}”
-                <button aria-label="Clear search" onClick={() => setSearch("")}>
-                  <Icon name="close" size={12} />
-                </button>
-              </span>
-            )}
-            {filters
-              .filter((filter) => filter.value)
-              .map((filter) => (
-                <span className="chip" key={filter.key}>
-                  {filter.label}
+          {(search || activeFilterCount > 0) && (
+            <div className="chips">
+              {search && (
+                <Badge variant="cyan" className="chip">
+                  “{search}”
                   <button
-                    aria-label={`Clear ${filter.key} filter`}
-                    onClick={() => clearFilter(filter.key)}
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearch("")}
                   >
                     <Icon name="close" size={12} />
                   </button>
-                </span>
-              ))}
-          </div>
+                </Badge>
+              )}
+              {filters
+                .filter((filter) => filter.value)
+                .map((filter) => (
+                  <Badge variant="cyan" className="chip" key={filter.key}>
+                    {filter.label}
+                    <button
+                      type="button"
+                      aria-label={`Clear ${filter.key} filter`}
+                      onClick={() => clearFilter(filter.key)}
+                    >
+                      <Icon name="close" size={12} />
+                    </button>
+                  </Badge>
+                ))}
+            </div>
+          )}
 
           <p className="result-count">
             {visible.length} of {models.data.length} accessible models
           </p>
 
           {models.loading ? (
-            <div className="skeleton" aria-label="Loading models" />
+            <Skeleton height={240} aria-label="Loading models" />
           ) : !visible.length ? (
-            <div className="empty">
+            <Window className="empty">
               <Icon name="models" size={28} />
               <strong>
                 {models.data.length
@@ -272,32 +421,42 @@ export default function Models() {
                     ? "Models could not be loaded."
                     : "No models registered."}
               </strong>
-              <p>
+              <p className="muted">
                 {models.data.length
                   ? "Clear a filter or search term to see more models."
                   : "Register a model to start routing inference."}
               </p>
-            </div>
+            </Window>
           ) : view === "grid" ? (
             <div className="card-grid">
               {visible.map((model, index) => (
                 <button
+                  type="button"
                   key={model.id}
-                  className={`model-card ${selected?.id === model.id ? "selected" : ""}`}
+                  className={`mako-window model-card ${selected?.id === model.id ? "selected" : ""}`}
                   onClick={() => setSelectedId(model.id)}
                   aria-pressed={selected?.id === model.id}
                   title={`Inspect ${model.id}`}
                 >
                   <span className="card-preview">
-                    <ModelArtwork workspaceId={connection.workspace_id} modelId={model.id} />
+                    <ModelArtwork
+                      workspaceId={connection.workspace_id}
+                      modelId={model.id}
+                    />
                     <span className="card-index">
                       {String(index + 1).padStart(2, "0")}
                     </span>
-                    <span className="card-pick" aria-hidden="true" />
-                    <span className={`card-status status ${statusClass(model.status)}`}>
-                      <i />
+                    {selected?.id === model.id && (
+                      <Badge variant="yellow" className="card-pick">
+                        Selected
+                      </Badge>
+                    )}
+                    <Badge
+                      variant={statusVariant(model.status)}
+                      className="card-status"
+                    >
                       {statusLabel(model.status)}
-                    </span>
+                    </Badge>
                   </span>
                   <span className="card-foot">
                     <span className="truncate">
@@ -306,10 +465,13 @@ export default function Models() {
                         {runtimeLabel(model.provider)} · {date(model.created_at)}
                       </span>
                     </span>
-                    <span className="card-vis">
-                      <Icon name={model.is_public ? "globe" : "lock"} size={13} />
+                    <Badge>
+                      <Icon
+                        name={model.is_public ? "globe" : "lock"}
+                        size={12}
+                      />
                       {model.is_public ? "Public" : "Private"}
-                    </span>
+                    </Badge>
                   </span>
                 </button>
               ))}
@@ -318,87 +480,104 @@ export default function Models() {
             <div className="list-rows">
               {visible.map((model) => (
                 <button
+                  type="button"
                   key={model.id}
-                  className={`list-row ${selected?.id === model.id ? "selected" : ""}`}
+                  className={`mako-window list-row ${selected?.id === model.id ? "selected" : ""}`}
                   onClick={() => setSelectedId(model.id)}
                   aria-pressed={selected?.id === model.id}
                 >
                   <span className="thumb">
-                    <ModelArtwork workspaceId={connection.workspace_id} modelId={model.id} mini />
+                    <ModelArtwork
+                      workspaceId={connection.workspace_id}
+                      modelId={model.id}
+                      mini
+                    />
                   </span>
                   <span className="truncate">
                     <span className="name">{model.id}</span>
-                    <span className="sub">Owned by {model.owner_workspace_id}</span>
+                    <span className="sub">
+                      Owned by {model.owner_workspace_id}
+                    </span>
                   </span>
-                  <span className="runtime muted">{runtimeLabel(model.provider)}</span>
+                  <span className="runtime muted">
+                    {runtimeLabel(model.provider)}
+                  </span>
                   <span className="visibility">
                     <Icon name={model.is_public ? "globe" : "lock"} size={13} />{" "}
                     {model.is_public ? "Public" : "Private"}
                   </span>
                   <span className="created muted">{date(model.created_at)}</span>
-                  <span className={`status ${statusClass(model.status)}`}>
-                    <i />
+                  <Badge variant={statusVariant(model.status)}>
                     {statusLabel(model.status)}
-                  </span>
+                  </Badge>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <div className="rule" aria-hidden="true" />
+        <Separator orientation="vertical" />
+
         <aside className="inspector" aria-label="Model inspector">
           {!selected ? (
-            <div className="empty">
+            <Window className="empty">
               <Icon name="models" size={28} />
               <strong>No model selected</strong>
-              <p>Choose a model from the catalog to inspect its details.</p>
-            </div>
+              <p className="muted">
+                Choose a model from the catalog to inspect its details.
+              </p>
+            </Window>
           ) : (
-            <div className="inspector-fade" key={selected.id}>
+            <Card className="inspector-fade" key={selected.id}>
               <div className="inspector-top">
                 <div>
                   <span className="eyebrow">INSPECTOR</span>
                   <h2 className="inspector-name">{selected.id}</h2>
                 </div>
-                <button
-                  className="copy-id"
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => void copyId(selected)}
                   aria-label="Copy model ID"
                 >
                   <Icon name="check" size={13} />
-                  Copy model ID
-                </button>
+                  Copy ID
+                </Button>
               </div>
+
               <div className="inspector-actions">
                 <Link
-                  className="btn btn--sm"
+                  className="mako-button mako-button--sm"
                   href={`/playground?model=${encodeURIComponent(selected.id)}`}
                 >
                   Open in Playground
                   <Icon name="arrow" size={14} />
                 </Link>
                 {owner(selected) && selected.status === "active" && (
-                  <button
-                    className="btn btn--sm"
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
                     disabled={busy}
                     onClick={() =>
                       void update(selected, { is_public: !selected.is_public })
                     }
                   >
-                    <Icon name={selected.is_public ? "lock" : "globe"} size={14} />
+                    <Icon
+                      name={selected.is_public ? "lock" : "globe"}
+                      size={14}
+                    />
                     Make {selected.is_public ? "private" : "public"}
-                  </button>
+                  </Button>
                 )}
               </div>
 
               {selected.status !== "active" && (
-                <div className="notice" role="status">
-                  <span>
-                    {selected.cleanup_error ??
-                      "This model is unavailable while its artifacts are removed."}
-                  </span>
-                </div>
+                <Banner style={{ marginTop: 14 }}>
+                  {selected.cleanup_error ??
+                    "This model is unavailable while its artifacts are removed."}
+                </Banner>
               )}
 
               <dl className="meta-rows">
@@ -432,38 +611,44 @@ export default function Models() {
               {owner(selected) && (
                 <div className="form-stack">
                   {selected.status === "active" && (
-                    <label className="field">
+                    <div className="field">
                       <span>Runtime</span>
                       <Select
                         label="Runtime"
                         disabled={busy}
                         value={selected.provider}
-                        onChange={(value) => void update(selected, { provider: value })}
+                        onChange={(value) =>
+                          void update(selected, { provider: value })
+                        }
                         options={[
                           { value: "gguf", label: "GGUF" },
                           { value: "deterministic", label: "Deterministic" },
-                          { value: "local_openai", label: "OpenAI compatible" },
+                          {
+                            value: "local_openai",
+                            label: "OpenAI compatible",
+                          },
                         ]}
                       />
-                    </label>
+                    </div>
                   )}
                   <div className="composer-actions">
                     {selected.status !== "active" && (
-                      <button
-                        className="btn--sm"
+                      <Button
+                        type="button"
+                        size="sm"
                         onClick={() => setDeleting(selected)}
                       >
                         Retry cleanup
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      className="btn--danger btn--sm"
-                      onClick={() => {
-                        setDeleting(selected);
-                      }}
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setDeleting(selected)}
                     >
                       Delete model
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -471,7 +656,7 @@ export default function Models() {
               {selected.status === "active" && (
                 <Artifacts key={selected.id} model={selected} />
               )}
-            </div>
+            </Card>
           )}
         </aside>
       </div>
@@ -492,7 +677,7 @@ export default function Models() {
           >
             <label className="field">
               <span>Model identifier</span>
-              <input
+              <Input
                 name="id"
                 required
                 pattern="[A-Za-z0-9][A-Za-z0-9._-]*"
@@ -505,33 +690,50 @@ export default function Models() {
                 letter or number.
               </span>
             </label>
-            <label className="field">
+            <div className="field">
               <span>Runtime</span>
-              <Select name="provider" label="Runtime" defaultValue="gguf" options={[{ value: "gguf", label: "GGUF · local llama.cpp" }, { value: "deterministic", label: "Deterministic · test runtime" }, { value: "local_openai", label: "OpenAI compatible · configured server" }]} />
-            </label>
-            <fieldset>
-              <legend>Visibility</legend>
-              <label className="check-label">
-                <input type="radio" name="visibility" value="private" defaultChecked />
-                Private
-              </label>
-              <p className="help">Only this workspace can use the model.</p>
-              <label className="check-label">
-                <input type="radio" name="visibility" value="public" />
-                Public
-              </label>
-              <p className="help">
-                Other authenticated workspaces can discover and use the model.
-              </p>
-            </fieldset>
+              <Select
+                name="provider"
+                label="Runtime"
+                defaultValue="gguf"
+                options={[
+                  { value: "gguf", label: "GGUF · local llama.cpp" },
+                  {
+                    value: "deterministic",
+                    label: "Deterministic · test runtime",
+                  },
+                  {
+                    value: "local_openai",
+                    label: "OpenAI compatible · configured server",
+                  },
+                ]}
+              />
+            </div>
+            <div className="field">
+              <span>Visibility</span>
+              <RadioGroup
+                value={regVisibility}
+                onValueChange={(val) => {
+                  setRegVisibility(val);
+                  setDirty(true);
+                }}
+              >
+                <RadioGroupItem value="private">
+                  Private — only this workspace can use the model
+                </RadioGroupItem>
+                <RadioGroupItem value="public">
+                  Public — other authenticated workspaces can use the model
+                </RadioGroupItem>
+              </RadioGroup>
+            </div>
             {error && (
-              <p role="alert" className="error">
-                {error}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             )}
-            <button className="primary" disabled={busy}>
+            <Button type="submit" disabled={busy}>
               {busy ? "Registering…" : "Register model"}
-            </button>
+            </Button>
           </form>
         </Drawer>
       )}
@@ -546,7 +748,8 @@ export default function Models() {
               { method: "DELETE" },
             );
             await responseData(response);
-            setNotice(
+            notify(
+              response.status === 204 ? "Model deleted" : "Cleanup pending",
               response.status === 204
                 ? "Model and associated artifacts deleted."
                 : "Model unavailable. File cleanup is pending; retry when storage recovers.",
@@ -568,7 +771,7 @@ export default function Models() {
 }
 
 function Artifacts({ model }: { model: Model }) {
-  const { request, connection } = useWorkspace();
+  const { request, connection, notify } = useWorkspace();
   const resource = useResource<Artifact[]>(
     `/models/${encodeURIComponent(model.id)}/artifacts`,
     [],
@@ -579,6 +782,7 @@ function Artifacts({ model }: { model: Model }) {
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+  const [dragOver, setDragOver] = useState(false);
   const [deleting, setDeleting] = useState<Artifact | null>(null);
   const xhr = useRef<XMLHttpRequest | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -624,12 +828,13 @@ function Artifacts({ model }: { model: Model }) {
         setMessage("Uploaded. Validation is pending.");
         setFile(null);
         resource.reload();
+        notify("Artifact uploaded", "Validation is pending.");
       } else {
         try {
-          const body = JSON.parse(req.responseText);
+          const parsed = JSON.parse(req.responseText);
           setMessage(
-            typeof body.detail === "string"
-              ? body.detail
+            typeof parsed.detail === "string"
+              ? parsed.detail
               : "Upload failed. Try again.",
           );
         } catch {
@@ -656,34 +861,48 @@ function Artifacts({ model }: { model: Model }) {
   return (
     <section className="artifacts-section">
       <div className="artifact-head">
-        <strong>Model artifacts</strong>
-        <span className="result-count">
+        <span className="field-label">Model artifacts</span>
+        <span className="result-count" style={{ margin: 0 }}>
           {resource.data.length} ·{" "}
           {bytes(resource.data.reduce((sum, item) => sum + item.size_bytes, 0))}
         </span>
-        <button
-          className="icon-button btn--sm"
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="icon-button"
           onClick={resource.reload}
           aria-label="Refresh artifacts"
           title="Refresh artifacts"
         >
           <Icon name="refresh" size={15} />
-        </button>
+        </Button>
       </div>
 
       {model.provider === "gguf" && owner && (
         <div className="upload-area">
           <div
-            className="dropzone"
-            onDragOver={(event) => event.preventDefault()}
+            className={`dropzone ${dragOver ? "dragover" : ""}`}
+            onDragEnter={(event) => {
+              event.preventDefault();
+              setDragOver(true);
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
             onDrop={(event) => {
               event.preventDefault();
+              setDragOver(false);
               if (progress === null) setFile(event.dataTransfer.files[0] ?? null);
             }}
           >
-            <Icon name="upload" size={22} />
-            <span>
-              <strong>{file ? middle(file.name) : "Drop a GGUF file"}</strong>
+            <Icon name="upload" size={20} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: "block" }}>
+                {file ? middle(file.name) : "Drop a GGUF file"}
+              </strong>
               <span className="help">
                 {file
                   ? `${bytes(file.size)} · ${model.id}`
@@ -692,13 +911,14 @@ function Artifacts({ model }: { model: Model }) {
                     : "Validation runs after upload"}
               </span>
             </span>
-            <button
-              className="btn--sm"
+            <Button
+              type="button"
+              size="sm"
               onClick={() => input.current?.click()}
               disabled={progress !== null}
             >
               Browse
-            </button>
+            </Button>
             <input
               ref={input}
               className="sr-only"
@@ -710,8 +930,9 @@ function Artifacts({ model }: { model: Model }) {
           </div>
           {file && (
             <div className="upload-actions">
-              <button
-                className="btn--sm btn--primary"
+              <Button
+                type="button"
+                size="sm"
                 onClick={upload}
                 disabled={progress !== null}
               >
@@ -720,27 +941,25 @@ function Artifacts({ model }: { model: Model }) {
                   : progress === 100
                     ? "Processing upload…"
                     : `Uploading ${progress}%`}
-              </button>
+              </Button>
               {progress !== null && (
                 <>
-                  <span
-                    className="progress-seg"
-                    role="progressbar"
-                    aria-label="Upload progress"
-                    aria-valuenow={progress}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
+                  <div style={{ flex: "1 1 140px" }}>
+                    <Progress
+                      value={progress}
+                      max={100}
+                      variant="mp"
+                      aria-label="Upload progress"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => xhr.current?.abort()}
                   >
-                    {Array.from({ length: 10 }, (_, index) => (
-                      <i
-                        key={index}
-                        className={progress >= (index + 1) * 10 ? "on" : ""}
-                      />
-                    ))}
-                  </span>
-                  <button className="btn--sm" onClick={() => xhr.current?.abort()}>
-                    Cancel upload
-                  </button>
+                    Cancel
+                  </Button>
                 </>
               )}
             </div>
@@ -749,19 +968,17 @@ function Artifacts({ model }: { model: Model }) {
       )}
 
       {message && (
-        <p role="status" className="notice">
-          <span>{message}</span>
-        </p>
+        <Banner style={{ marginTop: 12 }}>{message}</Banner>
       )}
       {resource.error && (
-        <p role="alert" className="error">
-          {resource.error}
-        </p>
+        <Alert variant="destructive" style={{ marginTop: 12 }}>
+          <AlertDescription>{resource.error}</AlertDescription>
+        </Alert>
       )}
 
       <div className="meta-rows">
         {resource.loading ? (
-          <div className="skeleton" aria-label="Loading artifacts" />
+          <Skeleton height={80} aria-label="Loading artifacts" />
         ) : resource.data.length ? (
           resource.data.map((artifact) => (
             <div className="artifact-row" key={artifact.key}>
@@ -774,21 +991,25 @@ function Artifacts({ model }: { model: Model }) {
                   {bytes(artifact.size_bytes)} · {date(artifact.last_modified)}
                 </span>
               </span>
-              <span className="truncate">
-                <span
-                  className={`status ${artifact.status === "validated" ? "active" : "pending"}`}
+              <span>
+                <Badge
+                  variant={
+                    artifact.status === "validated" ? "cyan" : "yellow"
+                  }
                 >
-                  <i />
                   {artifact.status === "validated" ? "Verified" : "Pending"}
-                </span>
+                </Badge>
                 {owner && (
-                  <button
-                    className="icon-button btn--sm"
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="icon-button"
                     aria-label={`Delete ${artifact.filename}`}
                     onClick={() => setDeleting(artifact)}
                   >
                     <Icon name="trash" size={14} />
-                  </button>
+                  </Button>
                 )}
               </span>
             </div>
@@ -814,7 +1035,7 @@ function Artifacts({ model }: { model: Model }) {
               ),
             );
             resource.reload();
-            setMessage("Artifact deleted.");
+            notify("Artifact deleted", deleting.filename);
           }}
         >
           <p>

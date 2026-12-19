@@ -1,6 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Card,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Window,
+} from "@bruceblay/materia-ui";
 import { type Model, type Usage, useResource } from "../data";
 import { useWorkspace } from "../WorkspaceShell";
 import Icon from "../Icon";
@@ -17,7 +30,9 @@ export default function Overview() {
           usage.data.length,
       )
     : null;
-  const routes = models.data.filter((model) => model.status === "active").slice(0, 3);
+  const routes = models.data
+    .filter((model) => model.status === "active")
+    .slice(0, 3);
 
   return (
     <>
@@ -28,7 +43,7 @@ export default function Overview() {
           <p>Model operations at a glance.</p>
         </div>
         <div className="actions">
-          <Link href="/models" className="btn--primary">
+          <Link href="/models" className="mako-button">
             <Icon name="plus" />
             Register model
           </Link>
@@ -36,60 +51,61 @@ export default function Overview() {
       </div>
 
       {(models.error || usage.error) && (
-        <p className="error" role="alert">
-          {models.error || usage.error}
-        </p>
+        <Alert variant="destructive" style={{ marginBottom: 20 }}>
+          <AlertDescription>{models.error || usage.error}</AlertDescription>
+        </Alert>
       )}
 
       <section className="metrics" aria-label="Workspace metrics">
-        <div className="metric">
+        <Card className="metric-card">
           <span className="value numeric">
             {models.loading ? "—" : models.data.length}
           </span>
           <span className="label">Accessible models</span>
           <span className="scope">catalog</span>
-        </div>
-        <div className="metric">
+        </Card>
+        <Card className="metric-card">
           <span className="value numeric">
             {usage.loading ? "—" : usage.data.length}
             <span className="unit"> req</span>
           </span>
           <span className="label">Recent requests</span>
           <span className="scope">latest 50</span>
-        </div>
-        <div className="metric">
+        </Card>
+        <Card className="metric-card">
           <span className="value numeric">
             {average === null ? "—" : average}
             {average !== null && <span className="unit"> ms</span>}
           </span>
           <span className="label">Average latency</span>
           <span className="scope">recorded requests</span>
-        </div>
-        <div className="metric">
+        </Card>
+        <Card className="metric-card">
           <span className="value numeric">
             {usage.loading ? "—" : errors}
           </span>
           <span className="label">Recorded errors</span>
           <span className="scope">status ≥ 400</span>
-        </div>
+        </Card>
       </section>
+
       <p className="scope-note">
         Request metrics cover the latest {usage.data.length} recorded requests,
         up to 50. Token totals are not recorded.
       </p>
 
       {!models.loading && !models.data.length && (
-        <section className="empty">
+        <Window className="empty" style={{ marginBottom: 24 }}>
           <Icon name="models" size={28} />
           <strong>Register your first model</strong>
-          <p>
+          <p className="muted">
             Choose a runtime, then upload a GGUF file or use the configured
             inference server.
           </p>
-          <Link className="btn--primary" href="/models">
+          <Link className="mako-button" href="/models">
             Open model catalog
           </Link>
-        </section>
+        </Window>
       )}
 
       <div className="overview-columns">
@@ -100,45 +116,45 @@ export default function Overview() {
               View usage →
             </Link>
           </div>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Model</th>
-                  <th>Result</th>
-                  <th>Latency</th>
-                </tr>
-              </thead>
-              <tbody>
+          <Window flush className="table-wrap">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Model</TableHead>
+                  <TableHead>Result</TableHead>
+                  <TableHead numeric>Latency</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {usage.data.slice(0, 8).map((row) => (
-                  <tr key={row.id}>
-                    <td>
+                  <TableRow key={row.id}>
+                    <TableCell>
                       <code title={row.model_id}>{row.model_id}</code>
-                    </td>
-                    <td>
-                      <span
-                        className={
-                          row.status_code < 400 ? "success" : "error-text"
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          row.status_code < 400 ? "cyan" : "destructive"
                         }
                       >
                         {row.status_code < 400
                           ? "Completed"
                           : `Error ${row.status_code}`}
-                      </span>
-                    </td>
-                    <td className="numeric">{row.latency_ms} ms</td>
-                  </tr>
+                      </Badge>
+                    </TableCell>
+                    <TableCell numeric>{row.latency_ms} ms</TableCell>
+                  </TableRow>
                 ))}
                 {!usage.data.length && (
-                  <tr>
-                    <td colSpan={3} className="empty">
+                  <TableRow>
+                    <TableCell colSpan={3} className="table-empty">
                       No requests recorded.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
+          </Window>
         </section>
 
         <aside>
@@ -151,24 +167,25 @@ export default function Overview() {
           <div className="recent-models">
             {routes.length ? (
               routes.map((model) => (
-                <div className="recent-model" key={model.id}>
-                  <ModelArtwork workspaceId={connection.workspace_id} modelId={model.id} mini />
-                  <span title={model.id}>
-                    {model.id}
-                  </span>
-                </div>
+                <Window compact className="recent-model" key={model.id}>
+                  <ModelArtwork
+                    workspaceId={connection.workspace_id}
+                    modelId={model.id}
+                    mini
+                  />
+                  <span title={model.id}>{model.id}</span>
+                </Window>
               ))
             ) : (
-              <div className="route-node">
-                <Icon name="models" size={24} />
-                <span>No active models</span>
-              </div>
+              <Window compact className="muted">
+                No active models
+              </Window>
             )}
           </div>
 
           <div className="quick-actions">
             <h2 className="section-title">Workspace tools</h2>
-            <Link href="/models">
+            <Link href="/models" className="mako-window mako-window--compact">
               <Icon name="models" />
               <span>
                 <strong>Model catalog</strong>
@@ -176,7 +193,7 @@ export default function Overview() {
               </span>
               <Icon name="arrow" />
             </Link>
-            <Link href="/playground">
+            <Link href="/playground" className="mako-window mako-window--compact">
               <Icon name="playground" />
               <span>
                 <strong>Playground</strong>
@@ -184,7 +201,7 @@ export default function Overview() {
               </span>
               <Icon name="arrow" />
             </Link>
-            <Link href="/keys">
+            <Link href="/keys" className="mako-window mako-window--compact">
               <Icon name="keys" />
               <span>
                 <strong>API access</strong>

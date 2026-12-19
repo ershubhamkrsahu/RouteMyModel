@@ -1,5 +1,18 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+
+import { useState, type ReactNode } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  Button,
+  Drawer as MakoDrawer,
+  DrawerContent,
+  DrawerTitle,
+} from "@bruceblay/materia-ui";
 import Icon from "./Icon";
 
 export default function Drawer({
@@ -13,40 +26,65 @@ export default function Drawer({
   onClose: () => void;
   dirty?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      previous?.focus();
-    };
-  }, []);
-  function close() {
-    if (!dirty || window.confirm("Discard unsaved changes?")) onClose();
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  function requestClose() {
+    if (dirty) {
+      setConfirmDiscard(true);
+    } else {
+      onClose();
+    }
   }
+
   return (
-    <dialog
-      ref={ref}
-      className="sheet"
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-    >
-      <header>
-        <h2>{title}</h2>
-        <button
-          className="icon-button"
-          aria-label="Close panel"
-          onClick={close}
-        >
-          <Icon name="close" size={20} />
-        </button>
-      </header>
-      <div className="sheet-body">{children}</div>
-    </dialog>
+    <>
+      <MakoDrawer
+        open
+        side="right"
+        onOpenChange={(open) => {
+          if (!open) requestClose();
+        }}
+      >
+        <DrawerContent>
+          <div className="drawer-head">
+            <DrawerTitle>{title}</DrawerTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="icon-button"
+              aria-label="Close panel"
+              onClick={requestClose}
+            >
+              <Icon name="close" size={18} />
+            </Button>
+          </div>
+          <div className="sheet-body">{children}</div>
+        </DrawerContent>
+      </MakoDrawer>
+
+      <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+        <AlertDialogContent>
+          <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+          <AlertDialogDescription>
+            You have unsubmitted changes in this form. Closing now will discard
+            them.
+          </AlertDialogDescription>
+          <div className="sheet-actions">
+            <AlertDialogCancel onClick={() => setConfirmDiscard(false)}>
+              Keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmDiscard(false);
+                onClose();
+              }}
+            >
+              Discard
+            </AlertDialogAction>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

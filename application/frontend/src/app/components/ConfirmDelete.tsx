@@ -1,6 +1,14 @@
 "use client";
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Checkbox,
+} from "@bruceblay/materia-ui";
 import Drawer from "./Drawer";
+
 export default function ConfirmDelete({
   title,
   children,
@@ -18,17 +26,20 @@ export default function ConfirmDelete({
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
     },
     [],
   );
+
   function cancel() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     setHolding(false);
   }
+
   async function submit() {
     if (busy) return;
     setBusy(true);
@@ -42,11 +53,13 @@ export default function ConfirmDelete({
       cancel();
     }
   }
+
   function start() {
     if (busy || timer.current) return;
     setHolding(true);
     timer.current = setTimeout(() => void submit(), 1200);
   }
+
   return (
     <Drawer
       title={title}
@@ -56,35 +69,38 @@ export default function ConfirmDelete({
     >
       <div className="form-stack">
         {children}
-        <p className="error">
-          This action permanently deletes the selected data. It cannot be
-          undone.
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            This action permanently deletes the selected data. It cannot be
+            undone.
+          </AlertDescription>
+        </Alert>
         {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
         {alternative ? (
           <>
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={acknowledged}
-                onChange={(e) => setAcknowledged(e.target.checked)}
-              />
+            <Checkbox
+              checked={acknowledged}
+              onCheckedChange={(checked) => setAcknowledged(checked)}
+            >
               I understand this deletion is permanent.
-            </label>
-            <button
-              className="danger"
+            </Checkbox>
+            <Button
+              type="button"
+              variant="destructive"
               disabled={busy || !acknowledged}
-              onClick={submit}
+              onClick={() => void submit()}
             >
               {busy ? "Deleting…" : "Delete permanently"}
-            </button>
+            </Button>
           </>
         ) : (
-          <button
+          <Button
+            type="button"
+            variant="destructive"
             className={`hold-track ${holding ? "holding" : ""}`}
             disabled={busy}
             onPointerDown={start}
@@ -102,9 +118,10 @@ export default function ConfirmDelete({
           >
             <span className="hold-fill" aria-hidden="true" />
             <span>{busy ? "Deleting…" : "Hold to delete"}</span>
-          </button>
+          </Button>
         )}
         <button
+          type="button"
           className="text-button"
           onClick={() => {
             cancel();
@@ -115,9 +132,9 @@ export default function ConfirmDelete({
             ? "Use hold confirmation"
             : "Use accessible click confirmation"}
         </button>
-        <button disabled={busy} onClick={onClose}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
           Cancel
-        </button>
+        </Button>
       </div>
     </Drawer>
   );

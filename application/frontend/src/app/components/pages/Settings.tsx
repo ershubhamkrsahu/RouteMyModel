@@ -1,12 +1,19 @@
 "use client";
 
-import { useWorkspace } from "../WorkspaceShell";
-import { useResource, bytes } from "../data";
 import Link from "next/link";
-import Icon from "../Icon";
+import { Badge, Switch, Window } from "@bruceblay/materia-ui";
+import { MAKO_THEMES, useWorkspace } from "../WorkspaceShell";
+import { useResource, bytes } from "../data";
 
 export default function Settings() {
-  const { connection, theme, setTheme } = useWorkspace();
+  const {
+    connection,
+    makoTheme,
+    setMakoTheme,
+    soundEnabled,
+    setSoundEnabled,
+    notify,
+  } = useWorkspace();
   const workspace = useResource<{ max_artifact_bytes: number }>("/workspace", {
     max_artifact_bytes: 0,
   });
@@ -17,7 +24,7 @@ export default function Settings() {
         <div>
           <span className="eyebrow">CONFIGURATION</span>
           <h1>Settings</h1>
-          <p>Workspace configuration and appearance.</p>
+          <p>Workspace configuration, window color, and audio.</p>
         </div>
       </div>
 
@@ -30,7 +37,7 @@ export default function Settings() {
         </nav>
 
         <div>
-          <section id="workspace" className="settings-section">
+          <Window id="workspace" className="settings-section">
             <div className="subhead">
               <h2>Workspace</h2>
             </div>
@@ -47,50 +54,91 @@ export default function Settings() {
                 <div className="value mono">{value}</div>
               </div>
             ))}
-          </section>
+          </Window>
 
-          <section id="appearance" className="settings-section">
+          <Window id="appearance" className="settings-section">
             <div className="subhead">
-              <h2>Appearance</h2>
+              <h2>Window Color & Sound</h2>
             </div>
             <p className="muted">
-              Switch between the warm light catalog and the low-glare dark
-              catalog. Your preference is stored on this device.
+              Choose one of the 6 classic FF7 window color gradients. Your
+              preference is stored on this device.
             </p>
-            <div className="theme-segment" data-theme={theme} role="group" aria-label="Color theme">
-              <button
-                type="button"
-                aria-pressed={theme === "light"}
-                onClick={(event) => window.dispatchEvent(new CustomEvent("rmm-theme", { detail: { theme: "light", x: event.clientX, y: event.clientY } }))}
-              >
-                <Icon name="theme" size={16} />
-                <span>Light</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={theme === "dark"}
-                onClick={(event) => window.dispatchEvent(new CustomEvent("rmm-theme", { detail: { theme: "dark", x: event.clientX, y: event.clientY } }))}
-              >
-                <Icon name="theme" size={16} />
-                <span>Dark</span>
-              </button>
+            <div
+              className="theme-swatches"
+              role="group"
+              aria-label="Window color theme"
+            >
+              {MAKO_THEMES.map((preset) => {
+                const active = makoTheme === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={active}
+                    className="mako-window mako-window--compact theme-swatch"
+                    style={
+                      {
+                        "--mako-win-tl": preset.corners[0],
+                        "--mako-win-tr": preset.corners[1],
+                        "--mako-win-bl": preset.corners[2],
+                        "--mako-win-br": preset.corners[3],
+                      } as React.CSSProperties
+                    }
+                    onClick={() => {
+                      setMakoTheme(preset.id);
+                      notify("Window Color", preset.label);
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        width: "100%",
+                      }}
+                    >
+                      <span>{preset.label}</span>
+                      {active && <Badge variant="yellow">Active</Badge>}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </section>
 
-          <section id="security" className="settings-section">
+            <div className="settings-row" style={{ marginTop: 18 }}>
+              <div>
+                <div className="label">Menu sound effects</div>
+                <div className="detail">
+                  Classic Web Audio cursor and confirm chimes
+                </div>
+              </div>
+              <div className="value">
+                <Switch
+                  aria-label="Menu sound effects"
+                  checked={soundEnabled}
+                  offLabel="Muted"
+                  onLabel="On"
+                  onCheckedChange={setSoundEnabled}
+                />
+              </div>
+            </div>
+          </Window>
+
+          <Window id="security" className="settings-section">
             <div className="subhead">
               <h2>Security and API access</h2>
             </div>
-            <p className="muted">
+            <p className="muted" style={{ marginBottom: 14 }}>
               Connections use a server-managed session tied to the originating
               key. Revoking or expiring that key also disables the connection.
             </p>
-            <Link className="btn--sm" href="/keys">
+            <Link className="mako-button mako-button--sm" href="/keys">
               Manage API keys
             </Link>
-          </section>
+          </Window>
 
-          <section id="storage" className="settings-section">
+          <Window id="storage" className="settings-section">
             <div className="subhead">
               <h2>Storage</h2>
             </div>
@@ -109,7 +157,9 @@ export default function Settings() {
               <div>
                 <div className="label">Validation</div>
               </div>
-              <div className="value">SHA-256 integrity verification before inference</div>
+              <div className="value">
+                SHA-256 integrity verification before inference
+              </div>
             </div>
             <div className="settings-row">
               <div>
@@ -120,10 +170,12 @@ export default function Settings() {
                 unavailable
               </div>
             </div>
-            <Link className="text-button" href="/models">
-              Manage model artifacts →
-            </Link>
-          </section>
+            <div style={{ marginTop: 12 }}>
+              <Link className="text-button" href="/models">
+                Manage model artifacts →
+              </Link>
+            </div>
+          </Window>
         </div>
       </div>
     </>

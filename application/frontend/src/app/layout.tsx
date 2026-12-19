@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import "@bruceblay/materia-ui/styles.css";
 import WorkspaceShell from "./components/WorkspaceShell";
 import "./globals.css";
 
@@ -42,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{const t=localStorage.getItem('rmm-theme');document.documentElement.dataset.theme=(t==='dark'||t==='light')?t:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}`,
+            __html: `try{const t=localStorage.getItem('rmm-mako-theme');const v=['mako','crimson','amethyst','midnight','gold'];if(v.includes(t)){document.documentElement.dataset.makoTheme=t}else{delete document.documentElement.dataset.makoTheme}}catch{}`,
           }}
         />
         <WorkspaceShell>{children}</WorkspaceShell>

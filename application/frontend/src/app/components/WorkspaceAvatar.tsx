@@ -1,9 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { Avatar, AvatarFallback } from "@bruceblay/materia-ui";
 import { stableHash } from "../lib/visual";
 
-/** Stable geometric workspace artwork generated locally from DiceBear Shapes. */
+const ORB_COLORS = [
+  "#5ce46c", // Magic
+  "#38c8e8", // Support
+  "#f0e442", // Command
+  "#b87cff", // Independent
+  "#e83838", // Summon
+];
+
+/** Deterministic FF7-themed workspace avatar using Materia UI's Avatar frame. */
 export default function WorkspaceAvatar({
   workspaceId,
   workspaceName,
@@ -13,29 +21,14 @@ export default function WorkspaceAvatar({
   workspaceName: string;
   className?: string;
 }) {
-  const file = `/avatars/shapes-${
-    (stableHash(`avatar:${workspaceId}`) % 6) + 1
-  }.svg`;
-  const [failedFile, setFailedFile] = useState("");
-  const initials = (workspaceName || "Workspace").slice(0, 2).toUpperCase();
+  const initials = (workspaceName || "WS").slice(0, 2).toUpperCase();
+  const accent = ORB_COLORS[stableHash(`avatar:${workspaceId}`) % ORB_COLORS.length];
 
-  if (failedFile === file) {
-    return (
-      <span className={`avatar ${className}`.trim()} aria-hidden="true">
-        {initials}
-      </span>
-    );
-  }
   return (
-    <img
-      className={`avatar avatar-img ${className}`.trim()}
-      src={file}
-      alt=""
-      aria-hidden="true"
-      width={40}
-      height={40}
-      draggable={false}
-      onError={() => setFailedFile(file)}
-    />
+    <Avatar size="sm" className={className}>
+      <AvatarFallback>
+        <span style={{ color: accent }}>{initials}</span>
+      </AvatarFallback>
+    </Avatar>
   );
 }

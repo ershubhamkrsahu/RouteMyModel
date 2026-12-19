@@ -1,6 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  Separator,
+  Spinner,
+  Switch,
+  Textarea,
+  Window,
+} from "@bruceblay/materia-ui";
 import { useResource, type Model } from "../data";
 import { responseData, useWorkspace } from "../WorkspaceShell";
 import Icon from "../Icon";
@@ -15,7 +26,7 @@ interface Turn {
 }
 
 export default function Playground() {
-  const { request, connection } = useWorkspace();
+  const { request, connection, notify } = useWorkspace();
   const models = useResource<Model[]>("/models", []);
   const [selected, setSelected] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -27,7 +38,9 @@ export default function Playground() {
   const controller = useRef<AbortController | null>(null);
   const available = models.data.filter((model) => model.status === "active");
   const modelId =
-    available.find((model) => model.id === selected)?.id ?? available[0]?.id ?? "";
+    available.find((model) => model.id === selected)?.id ??
+    available[0]?.id ??
+    "";
 
   useEffect(() => {
     const candidate = new URLSearchParams(window.location.search).get("model");
@@ -55,7 +68,9 @@ export default function Playground() {
       lastPaint = elapsedNow();
       setTurns((current) =>
         current.map((turn, index) =>
-          index === current.length - 1 ? { ...turn, response: accumulated } : turn,
+          index === current.length - 1
+            ? { ...turn, response: accumulated }
+            : turn,
         ),
       );
     }
@@ -74,8 +89,9 @@ export default function Playground() {
         const body = await response.json();
         accumulated = body.choices?.[0]?.message?.content ?? "";
       } else {
-        if (!response.body)
+        if (!response.body) {
           throw new Error("The server returned no response stream.");
+        }
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
@@ -94,10 +110,11 @@ export default function Playground() {
                 continue;
               }
               const frame = JSON.parse(data);
-              if (frame.error)
+              if (frame.error) {
                 throw new Error(
                   frame.error.message ?? "Provider failed during streaming.",
                 );
+              }
               accumulated += frame.choices?.[0]?.delta?.content ?? "";
               paint();
               setStatus("Streaming…");
@@ -107,10 +124,11 @@ export default function Playground() {
         } finally {
           reader.releaseLock();
         }
-        if (!completed)
+        if (!completed) {
           throw new Error(
             "The response stream ended early. You can retry the request.",
           );
+        }
       }
       setStatus(
         `Completed · ${Math.round(elapsedNow() - start).toLocaleString()} ms`,
@@ -136,8 +154,10 @@ export default function Playground() {
           <p>Test inference in {connection.workspace_name}.</p>
         </div>
         <div className="actions">
-          <button
-            className="btn--sm"
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
             disabled={busy || !turns.length}
             onClick={() => {
               setTurns([]);
@@ -146,14 +166,14 @@ export default function Playground() {
             }}
           >
             Clear conversation
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="chat-layout">
         <section className="chat-column">
           <div className="toolbar">
-            <label className="model-picker field">
+            <div className="model-picker field">
               <span>Model</span>
               <Select
                 label="Model ID"
@@ -163,7 +183,9 @@ export default function Playground() {
                 options={[
                   {
                     value: "",
-                    label: models.loading ? "Loading models…" : "Choose a model",
+                    label: models.loading
+                      ? "Loading models…"
+                      : "Choose a model",
                   },
                   ...available.map((model) => ({
                     value: model.id,
@@ -171,7 +193,7 @@ export default function Playground() {
                   })),
                 ]}
               />
-            </label>
+            </div>
             <span className="muted" role="status">
               {status}
             </span>
@@ -179,150 +201,178 @@ export default function Playground() {
 
           <div className="conversation" aria-live="polite" aria-busy={busy}>
             {!turns.length && (
-              <div className="chat-empty">
+              <Window className="chat-empty">
                 <div className="empty-art">
                   <ModelArtwork seed="playground" />
                 </div>
                 <h2>Send a prompt</h2>
-                <p>Select an available model to test its response.</p>
-              </div>
+                <p className="muted">
+                  Select an available model to test its response.
+                </p>
+              </Window>
             )}
             {turns.map((turn, index) => (
-              <article className="msg user" key={index}>
-                <div className="bubble">{turn.prompt}</div>
-                <div className="msg-meta">
-                  <span>YOU</span>
-                </div>
-              </article>
-            ))}
-            {turns.map((turn, index) => (
-              <article className="msg assistant" key={`response-${index}`}>
-                <div className="bubble">
-                  {turn.response ||
-                    (busy && index === turns.length - 1
-                      ? "Waiting for response…"
-                      : "No response received.")}
-                </div>
-                <div className="msg-meta">
-                  <span>{modelId || "MODEL"}</span>
-                  {turn.response && (
-                    <button
-                      className="text-button"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(turn.response);
-                          setStatus("Response copied");
-                        } catch {
-                          setError(
-                            "Clipboard unavailable. Select and copy the response.",
-                          );
-                        }
-                      }}
-                    >
-                      Copy response
-                    </button>
-                  )}
-                </div>
-              </article>
+              <Fragment key={index}>
+                <article className="msg user">
+                  <Window compact className="bubble">
+                    {turn.prompt}
+                  </Window>
+                  <div className="msg-meta">
+                    <span>YOU</span>
+                  </div>
+                </article>
+                <article className="msg assistant">
+                  <Window compact className="bubble">
+                    {turn.response ? (
+                      turn.response
+                    ) : busy && index === turns.length - 1 ? (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 10,
+                        }}
+                      >
+                        <Spinner label="Waiting for response" />
+                        <span>Waiting for response…</span>
+                      </span>
+                    ) : (
+                      "No response received."
+                    )}
+                  </Window>
+                  <div className="msg-meta">
+                    <span>{modelId || "MODEL"}</span>
+                    {turn.response && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(turn.response);
+                            notify("Response copied");
+                          } catch {
+                            setError(
+                              "Clipboard unavailable. Select and copy the response.",
+                            );
+                          }
+                        }}
+                      >
+                        Copy response
+                      </button>
+                    )}
+                  </div>
+                </article>
+              </Fragment>
             ))}
           </div>
 
           {(error || models.error) && (
-            <p className="error" role="alert">
-              {error || models.error}
-            </p>
+            <Alert variant="destructive" style={{ marginBottom: 12 }}>
+              <AlertDescription>{error || models.error}</AlertDescription>
+            </Alert>
           )}
 
-          <form
-            className="composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void send();
-            }}
-          >
-            <label className="sr-only" htmlFor="prompt">
-              Prompt
-            </label>
-            <textarea
-              id="prompt"
-              rows={4}
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Write a prompt…"
-              onKeyDown={(event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                  event.preventDefault();
-                  void send();
-                }
+          <Window className="composer">
+            <form
+              className="form-stack"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void send();
               }}
-            />
-            <div className="composer-actions">
-              {turns.length > 0 && (
-                <button
-                  type="button"
-                  className="btn--sm"
-                  disabled={busy}
-                  onClick={() => send(turns[turns.length - 1].prompt)}
-                >
-                  Retry last prompt
-                </button>
-              )}
-              {busy ? (
-                <button
-                  type="button"
-                  className="btn--sm"
-                  onClick={() => controller.current?.abort()}
-                >
-                  Stop generation
-                </button>
-              ) : (
-                <button
-                  className="btn--primary"
-                  disabled={!modelId || !prompt.trim()}
-                >
-                  Send prompt
-                  <Icon name="arrow" size={15} />
-                </button>
-              )}
-            </div>
-          </form>
+            >
+              <label className="sr-only" htmlFor="prompt">
+                Prompt
+              </label>
+              <Textarea
+                id="prompt"
+                rows={3}
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder="Write a prompt… (Ctrl+Enter to send)"
+                onKeyDown={(event) => {
+                  if (
+                    (event.ctrlKey || event.metaKey) &&
+                    event.key === "Enter"
+                  ) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
+              />
+              <div className="composer-actions">
+                {turns.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => send(turns[turns.length - 1].prompt)}
+                  >
+                    Retry last prompt
+                  </Button>
+                )}
+                {busy ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => controller.current?.abort()}
+                  >
+                    Stop generation
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    disabled={!modelId || !prompt.trim()}
+                  >
+                    Send prompt
+                    <Icon name="arrow" size={15} />
+                  </Button>
+                )}
+              </div>
+            </form>
+          </Window>
         </section>
 
-        <div className="rule" aria-hidden="true" />
+        <Separator orientation="vertical" />
+
         <aside className="chat-inspector">
-          <div className="subhead">
-            <h2>Request settings</h2>
-          </div>
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={stream}
-              onChange={(event) => setStream(event.target.checked)}
-              disabled={busy}
-            />
-            <span className="toggle-track" aria-hidden="true">
-              <span className="toggle-thumb" />
-            </span>
-            <span>Stream response</span>
-          </label>
-          <dl className="meta-rows">
-            <div className="meta-row">
-              <dt>Model</dt>
-              <dd className="mono">{modelId || "Not selected"}</dd>
+          <Card>
+            <div className="subhead">
+              <h2>Request settings</h2>
             </div>
-            <div className="meta-row">
-              <dt>Workspace</dt>
-              <dd>{connection.workspace_name}</dd>
+            <div className="settings-row">
+              <div>
+                <div className="label">Stream response</div>
+              </div>
+              <div>
+                <Switch
+                  aria-label="Stream response"
+                  checked={stream}
+                  disabled={busy}
+                  onCheckedChange={setStream}
+                />
+              </div>
             </div>
-          </dl>
-          <details className="panel-section">
-            <summary>Request details</summary>
-            <p className="help">
-              Each request sends the current prompt. Context length and output
-              limits are configured by the runtime.
-            </p>
-            <code className="break-anywhere">POST /v1/chat/completions</code>
-          </details>
+            <dl className="meta-rows">
+              <div className="meta-row">
+                <dt>Model</dt>
+                <dd className="mono">{modelId || "Not selected"}</dd>
+              </div>
+              <div className="meta-row">
+                <dt>Workspace</dt>
+                <dd>{connection.workspace_name}</dd>
+              </div>
+            </dl>
+            <details className="panel-section">
+              <summary>Request details</summary>
+              <p className="help" style={{ marginTop: 8 }}>
+                Each request sends the current prompt. Context length and output
+                limits are configured by the runtime.
+              </p>
+              <code className="break-anywhere">POST /v1/chat/completions</code>
+            </details>
+          </Card>
         </aside>
       </div>
     </>
