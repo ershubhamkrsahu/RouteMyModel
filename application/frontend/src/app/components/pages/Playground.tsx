@@ -1,14 +1,19 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
 import { useResource, type Model } from "../data";
 import { responseData, useWorkspace } from "../WorkspaceShell";
 import Icon from "../Icon";
 import Select from "../Select";
+import ModelArtwork from "../ModelArtwork";
+
 const elapsedNow = () => performance.now();
+
 interface Turn {
   prompt: string;
   response: string;
 }
+
 export default function Playground() {
   const { request, connection } = useWorkspace();
   const models = useResource<Model[]>("/models", []);
@@ -20,9 +25,10 @@ export default function Playground() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const controller = useRef<AbortController | null>(null);
-  const available = models.data.filter((m) => m.status === "active");
+  const available = models.data.filter((model) => model.status === "active");
   const modelId =
-    available.find((m) => m.id === selected)?.id ?? available[0]?.id ?? "";
+    available.find((model) => model.id === selected)?.id ?? available[0]?.id ?? "";
+
   useEffect(() => {
     const candidate = new URLSearchParams(window.location.search).get("model");
     if (candidate) {
@@ -31,6 +37,7 @@ export default function Playground() {
     }
   }, []);
   useEffect(() => () => controller.current?.abort(), []);
+
   async function send(text = prompt) {
     if (busy || !text.trim() || !modelId) return;
     const abort = new AbortController();
@@ -47,8 +54,8 @@ export default function Playground() {
       if (!force && elapsedNow() - lastPaint < 40) return;
       lastPaint = elapsedNow();
       setTurns((current) =>
-        current.map((turn, i) =>
-          i === current.length - 1 ? { ...turn, response: accumulated } : turn,
+        current.map((turn, index) =>
+          index === current.length - 1 ? { ...turn, response: accumulated } : turn,
         ),
       );
     }
@@ -119,37 +126,49 @@ export default function Playground() {
       setBusy(false);
     }
   }
+
   return (
     <>
-      <div className="page-title">
+      <div className="page-head">
         <div>
+          <span className="eyebrow">INFERENCE</span>
           <h1>Playground</h1>
           <p>Test inference in {connection.workspace_name}.</p>
         </div>
-        <button
-          disabled={busy || !turns.length}
-          onClick={() => {
-            setTurns([]);
-            setError("");
-            setStatus("");
-          }}
-        >
-          Clear conversation
-        </button>
+        <div className="actions">
+          <button
+            className="btn--sm"
+            disabled={busy || !turns.length}
+            onClick={() => {
+              setTurns([]);
+              setError("");
+              setStatus("");
+            }}
+          >
+            Clear conversation
+          </button>
+        </div>
       </div>
-      <div className="playground-layout">
-        <section className="conversation-panel">
+
+      <div className="chat-layout">
+        <section className="chat-column">
           <div className="toolbar">
-            <label className="model-picker">
-              Model
+            <label className="model-picker field">
+              <span>Model</span>
               <Select
                 label="Model ID"
                 value={modelId}
                 onChange={setSelected}
                 disabled={busy}
                 options={[
-                  { value: "", label: models.loading ? "Loading models…" : "Choose a model" },
-                  ...available.map((m) => ({ value: m.id, label: `${m.id} · ${m.provider}` })),
+                  {
+                    value: "",
+                    label: models.loading ? "Loading models…" : "Choose a model",
+                  },
+                  ...available.map((model) => ({
+                    value: model.id,
+                    label: `${model.id} · ${model.provider}`,
+                  })),
                 ]}
               />
             </label>
@@ -157,28 +176,35 @@ export default function Playground() {
               {status}
             </span>
           </div>
+
           <div className="conversation" aria-live="polite" aria-busy={busy}>
             {!turns.length && (
-              <div className="empty">
-                <Icon name="playground" size={28} />
+              <div className="chat-empty">
+                <div className="empty-art">
+                  <ModelArtwork seed="playground" />
+                </div>
                 <h2>Send a prompt</h2>
                 <p>Select an available model to test its response.</p>
               </div>
             )}
             {turns.map((turn, index) => (
-              <article key={index} className="turn">
-                <div>
-                  <span className="eyebrow">YOU</span>
-                  <p>{turn.prompt}</p>
+              <article className="msg user" key={index}>
+                <div className="bubble">{turn.prompt}</div>
+                <div className="msg-meta">
+                  <span>YOU</span>
                 </div>
-                <div>
-                  <span className="eyebrow">MODEL</span>
-                  <pre>
-                    {turn.response ||
-                      (busy && index === turns.length - 1
-                        ? "Waiting for response…"
-                        : "No response received.")}
-                  </pre>
+              </article>
+            ))}
+            {turns.map((turn, index) => (
+              <article className="msg assistant" key={`response-${index}`}>
+                <div className="bubble">
+                  {turn.response ||
+                    (busy && index === turns.length - 1
+                      ? "Waiting for response…"
+                      : "No response received.")}
+                </div>
+                <div className="msg-meta">
+                  <span>{modelId || "MODEL"}</span>
                   {turn.response && (
                     <button
                       className="text-button"
@@ -200,15 +226,17 @@ export default function Playground() {
               </article>
             ))}
           </div>
+
           {(error || models.error) && (
             <p className="error" role="alert">
               {error || models.error}
             </p>
           )}
+
           <form
             className="composer"
-            onSubmit={(e) => {
-              e.preventDefault();
+            onSubmit={(event) => {
+              event.preventDefault();
               void send();
             }}
           >
@@ -219,11 +247,11 @@ export default function Playground() {
               id="prompt"
               rows={4}
               value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
+              onChange={(event) => setPrompt(event.target.value)}
               placeholder="Write a prompt…"
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                  e.preventDefault();
+              onKeyDown={(event) => {
+                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                  event.preventDefault();
                   void send();
                 }
               }}
@@ -232,6 +260,7 @@ export default function Playground() {
               {turns.length > 0 && (
                 <button
                   type="button"
+                  className="btn--sm"
                   disabled={busy}
                   onClick={() => send(turns[turns.length - 1].prompt)}
                 >
@@ -241,41 +270,58 @@ export default function Playground() {
               {busy ? (
                 <button
                   type="button"
+                  className="btn--sm"
                   onClick={() => controller.current?.abort()}
                 >
                   Stop generation
                 </button>
               ) : (
                 <button
-                  className="primary"
+                  className="btn--primary"
                   disabled={!modelId || !prompt.trim()}
                 >
                   Send prompt
-                  <Icon name="arrow" />
+                  <Icon name="arrow" size={15} />
                 </button>
               )}
             </div>
           </form>
         </section>
-        <aside className="inference-settings">
-          <h2>Request settings</h2>
-          <label className="check-label">
+
+        <div className="rule" aria-hidden="true" />
+        <aside className="chat-inspector">
+          <div className="subhead">
+            <h2>Request settings</h2>
+          </div>
+          <label className="toggle">
             <input
               type="checkbox"
               checked={stream}
-              onChange={(e) => setStream(e.target.checked)}
+              onChange={(event) => setStream(event.target.checked)}
               disabled={busy}
             />
-            Stream response
+            <span className="toggle-track" aria-hidden="true">
+              <span className="toggle-thumb" />
+            </span>
+            <span>Stream response</span>
           </label>
-          <details>
+          <dl className="meta-rows">
+            <div className="meta-row">
+              <dt>Model</dt>
+              <dd className="mono">{modelId || "Not selected"}</dd>
+            </div>
+            <div className="meta-row">
+              <dt>Workspace</dt>
+              <dd>{connection.workspace_name}</dd>
+            </div>
+          </dl>
+          <details className="panel-section">
             <summary>Request details</summary>
             <p className="help">
               Each request sends the current prompt. Context length and output
               limits are configured by the runtime.
             </p>
             <code className="break-anywhere">POST /v1/chat/completions</code>
-            <p className="help">Model: {modelId || "Not selected"}</p>
           </details>
         </aside>
       </div>

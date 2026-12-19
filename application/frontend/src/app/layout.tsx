@@ -18,13 +18,13 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL ??
       "https://routemymodel.137.23.54.37.sslip.io",
   ),
-  title: "RouteMyModel | Model Inference Control Plane",
+  title: "RouteMyModel | Model catalog and inference routing",
   description:
-    "Route models across isolated workspaces, validate model artifacts, and run OpenAI-compatible inference from one control plane.",
+    "Browse a warm catalog of workspace models, inspect artifacts, and run OpenAI-compatible inference from one control plane.",
   openGraph: {
-    title: "RouteMyModel | Model Inference Control Plane",
+    title: "RouteMyModel | Model catalog and inference routing",
     description:
-      "Route models across isolated workspaces, validate model artifacts, and run OpenAI-compatible inference from one control plane.",
+      "Browse a warm catalog of workspace models, inspect artifacts, and run OpenAI-compatible inference from one control plane.",
     siteName: "RouteMyModel",
     type: "website",
   },

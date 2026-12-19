@@ -85,7 +85,7 @@ export default function ConfirmDelete({
           </>
         ) : (
           <button
-            className={`danger hold-button ${holding ? "holding" : ""}`}
+            className={`hold-track ${holding ? "holding" : ""}`}
             disabled={busy}
             onPointerDown={start}
             onPointerUp={cancel}
@@ -100,6 +100,7 @@ export default function ConfirmDelete({
             onKeyUp={cancel}
             onBlur={cancel}
           >
+            <span className="hold-fill" aria-hidden="true" />
             <span>{busy ? "Deleting…" : "Hold to delete"}</span>
           </button>
         )}

@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import { responseData, useWorkspace } from "../WorkspaceShell";
 import { type ApiKey, useResource, date } from "../data";
@@ -23,6 +24,7 @@ export default function Keys() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+
   async function createKey(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -52,6 +54,7 @@ export default function Keys() {
       setBusy(false);
     }
   }
+
   async function rotate(key: ApiKey) {
     if (busy) return;
     setBusy(true);
@@ -70,6 +73,7 @@ export default function Keys() {
       setBusy(false);
     }
   }
+
   function state(key: ApiKey) {
     return !key.is_active
       ? "Revoked"
@@ -80,25 +84,44 @@ export default function Keys() {
           ? "Expiring soon"
           : "Active";
   }
+
+  function stateClass(value: string) {
+    if (value === "Active") return "active";
+    if (value === "Expiring soon") return "pending";
+    return "failed";
+  }
+
+  const visible = keys.data.filter((key) =>
+    key.name.toLowerCase().includes(search.toLowerCase()),
+  );
+  const active = keys.data.filter(
+    (key) => state(key) === "Active" || state(key) === "Expiring soon",
+  ).length;
+
   return (
     <>
-      <div className="page-title">
+      <div className="page-head">
         <div>
+          <span className="eyebrow">CREDENTIALS</span>
           <h1>API keys</h1>
           <p>
             Keys are scoped to this workspace. Secret keys are shown only once.
           </p>
         </div>
-        <button className="primary" onClick={() => setCreate(true)}>
-          <Icon name="plus" />
-          Create API key
-        </button>
+        <div className="actions">
+          <button className="btn--primary" onClick={() => setCreate(true)}>
+            <Icon name="plus" />
+            Create API key
+          </button>
+        </div>
       </div>
+
       {(error || keys.error) && (
-        <p role="alert" className="error">
-          {error || keys.error}
-        </p>
+        <div className="notice error" role="alert">
+          <span>{error || keys.error}</span>
+        </div>
       )}
+
       <div className="toolbar">
         <label className="search-field">
           <Icon name="search" />
@@ -106,18 +129,17 @@ export default function Keys() {
             placeholder="Search keys…"
             aria-label="Search keys"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <span className="muted">
-          {
-            keys.data.filter(
-              (k) => state(k) === "Active" || state(k) === "Expiring soon",
-            ).length
-          }{" "}
-          active keys
-        </span>
+        <span className="result-count">{active} active keys</span>
       </div>
+
+      <p className="keys-note">
+        Every key has workspace-wide access to models, artifacts, inference and
+        key management. There are no per-user roles in this build.
+      </p>
+
       <div className="table-wrap">
         <table>
           <thead>
@@ -141,50 +163,41 @@ export default function Keys() {
                 </td>
               </tr>
             ) : (
-              keys.data
-                .filter((key) =>
-                  key.name.toLowerCase().includes(search.toLowerCase()),
-                )
-                .map((key) => (
-                  <tr key={key.id}>
-                    <td>
-                      <strong>{key.name}</strong>
-                      <span className="cell-detail">
-                        Workspace administrator
-                      </span>
-                    </td>
-                    <td className="hide-small">
-                      <code>
-                        {key.suffix ? `rmm_••••${key.suffix}` : key.id}
-                      </code>
-                    </td>
-                    <td>
-                      <span
-                        className={
-                          state(key) === "Active" ? "success" : "muted"
-                        }
-                      >
-                        {state(key)}
-                      </span>
-                    </td>
-                    <td className="hide-medium">{date(key.created_at)}</td>
-                    <td className="hide-small">{date(key.last_used_at)}</td>
-                    <td className="hide-medium">
-                      {key.expires_at ? date(key.expires_at) : "No expiration"}
-                    </td>
-                    <td>
-                      <button
-                        className="icon-button"
-                        aria-label={`Manage ${key.name}`}
-                        onClick={() => setEdit(key)}
-                      >
-                        <Icon name="more" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+              visible.map((key) => (
+                <tr key={key.id}>
+                  <td>
+                    <strong>{key.name}</strong>
+                    <span className="cell-detail">Workspace administrator</span>
+                  </td>
+                  <td className="hide-small masked">
+                    {key.suffix ? `rmm_••••${key.suffix}` : key.id}
+                  </td>
+                  <td>
+                    <span className={`status ${stateClass(state(key))}`}>
+                      <i />
+                      {state(key)}
+                    </span>
+                  </td>
+                  <td className="hide-medium">{date(key.created_at)}</td>
+                  <td className="hide-small">
+                    {key.last_used_at ? date(key.last_used_at) : "Never"}
+                  </td>
+                  <td className="hide-medium">
+                    {key.expires_at ? date(key.expires_at) : "No expiration"}
+                  </td>
+                  <td className="row-actions">
+                    <button
+                      className="icon-button"
+                      aria-label={`Manage ${key.name}`}
+                      onClick={() => setEdit(key)}
+                    >
+                      <Icon name="more" />
+                    </button>
+                  </td>
+                </tr>
+              ))
             )}
-            {!keys.loading && !keys.data.length && (
+            {!keys.loading && !visible.length && (
               <tr>
                 <td colSpan={7} className="empty">
                   No API keys found.
@@ -194,11 +207,12 @@ export default function Keys() {
           </tbody>
         </table>
       </div>
+
       {create && (
         <Drawer title="Create API key" onClose={() => setCreate(false)}>
           <form className="form-stack" onSubmit={createKey}>
-            <label>
-              Key name
+            <label className="field">
+              <span>Key name</span>
               <input
                 name="name"
                 required
@@ -207,13 +221,13 @@ export default function Keys() {
                 placeholder="Production inference"
               />
             </label>
-            <label>
-              Workspace
+            <label className="field">
+              <span>Workspace</span>
               <input value={connection.workspace_name} readOnly />
             </label>
-            <label>
-              Expiration
-              <Select name="days" label="Expiration" defaultValue="30" options={[{value:"7",label:"7 days"},{value:"30",label:"30 days"},{value:"90",label:"90 days"},{value:"0",label:"No expiration"}]} />
+            <label className="field">
+              <span>Expiration</span>
+              <Select name="days" label="Expiration" defaultValue="30" options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "0", label: "No expiration" }]} />
             </label>
             <p className="help">
               This platform currently enforces workspace-wide access. Every key
@@ -230,6 +244,7 @@ export default function Keys() {
           </form>
         </Drawer>
       )}
+
       {secret && (
         <Drawer title="Save your secret key" onClose={() => setSecret("")}>
           <div className="form-stack">
@@ -259,12 +274,13 @@ export default function Keys() {
           </div>
         </Drawer>
       )}
+
       {edit && (
         <Drawer title="Manage API key" onClose={() => setEdit(null)}>
           <div className="form-stack">
-            <code>{edit.id}</code>
+            <code className="break-anywhere">{edit.id}</code>
             <form
-              className="form-stack"
+              className="form-stack panel-section"
               onSubmit={async (event) => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
@@ -285,8 +301,8 @@ export default function Keys() {
                 }
               }}
             >
-              <label>
-                Key name
+              <label className="field">
+                <span>Key name</span>
                 <input
                   name="name"
                   defaultValue={edit.name}
@@ -294,13 +310,16 @@ export default function Keys() {
                   maxLength={80}
                 />
               </label>
-              <button disabled={busy}>Save changes</button>
+              <button className="btn--sm" disabled={busy}>
+                Save changes
+              </button>
             </form>
             <p className="help">
               Rotation creates a replacement key. Update your applications
               before revoking the old key.
             </p>
             <button
+              className="btn--sm"
               disabled={
                 busy || state(edit) === "Revoked" || state(edit) === "Expired"
               }
@@ -309,7 +328,7 @@ export default function Keys() {
               Create replacement key
             </button>
             <button
-              className="danger"
+              className="btn--danger"
               disabled={!edit.is_active || edit.id === connection.key_id}
               onClick={() => {
                 setRevoke(edit);
@@ -332,6 +351,7 @@ export default function Keys() {
           </div>
         </Drawer>
       )}
+
       {revoke && (
         <ConfirmDelete
           title={`Revoke ${revoke.name}?`}

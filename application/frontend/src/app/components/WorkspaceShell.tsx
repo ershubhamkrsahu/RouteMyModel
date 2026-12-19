@@ -17,6 +17,7 @@ import Select from "./Select";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
+
 export interface Connection {
   id: string;
   name: string;
@@ -25,18 +26,26 @@ export interface Connection {
   key_id: string;
   access: string;
 }
+
+type Theme = "light" | "dark";
+
 interface WorkspaceContext {
   connection: Connection;
   revision: number;
   refresh: () => void;
   request: (path: string, init?: RequestInit) => Promise<Response>;
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
 }
+
 const Context = createContext<WorkspaceContext | null>(null);
+
 export function useWorkspace() {
   const context = useContext(Context);
   if (!context) throw new Error("Workspace connection is required");
   return context;
 }
+
 export async function responseData<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -48,6 +57,7 @@ export async function responseData<T>(response: Response): Promise<T> {
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }
+
 const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Overview", icon: "overview" },
   { href: "/models", label: "Models", icon: "models" },
@@ -70,13 +80,15 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const [pendingConnection, setPendingConnection] = useState("");
   const [copied, setCopied] = useState(false);
   const [panel, setPanel] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [theme, setTheme] = useState("light");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [theme, setThemeState] = useState<Theme>("light");
   const [revision, setRevision] = useState(0);
   const [health, setHealth] = useState("Connecting");
-  const [compactHeader, setCompactHeader] = useState(false);
-  const mobileNav = useRef<HTMLDialogElement>(null);
   const [rename, setRename] = useState("");
+  const mobileNav = useRef<HTMLDialogElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const navRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const underlineRef = useRef<HTMLSpanElement>(null);
   const connection =
     connections.find((item) => item.id === selected) ?? connections[0];
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
@@ -103,14 +115,18 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Remove credentials persisted by previous frontend versions; reconnect explicitly.
     localStorage.removeItem("rmm-accounts");
     localStorage.removeItem("rmm-active-account");
+    localStorage.removeItem("rmm-sidebar");
     const timer = setTimeout(() => {
-      setCollapsed(localStorage.getItem("rmm-sidebar") === "collapsed");
       const stored = localStorage.getItem("rmm-theme");
-      const next = stored === "dark" || stored === "light" ? stored : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      setTheme(next);
+      const next: Theme =
+        stored === "dark" || stored === "light"
+          ? stored
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+      setThemeState(next);
       document.documentElement.dataset.theme = next;
       void loadConnections();
     }, 0);
@@ -118,11 +134,39 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   }, [loadConnections]);
 
   useEffect(() => {
-    const onScroll = () => setCompactHeader(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    const active = navRefs.current[pathname];
+    const underline = underlineRef.current;
+    if (!active || !underline) return;
+    const parent = active.parentElement;
+    if (!parent) return;
+    const place = () => {
+      const box = active.getBoundingClientRect();
+      const host = parent.getBoundingClientRect();
+      underline.style.width = `${box.width}px`;
+      underline.style.transform = `translateX(${box.left - host.left}px)`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [pathname, initialized]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (!accountRef.current?.contains(event.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accountOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -174,7 +218,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         );
       }
       if (response.status === 401) {
-        // Revalidate connections without applying data from a previous workspace.
         void loadConnections();
       }
       return response;
@@ -250,6 +293,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       setBootstrapping(false);
     }
   }
+
   async function disconnect() {
     if (!connection) return;
     try {
@@ -261,40 +305,67 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       setError(String(error));
     }
   }
-  function applyTheme(value: string) {
-    setTheme(value);
+
+  function applyTheme(value: Theme) {
+    setThemeState(value);
     localStorage.setItem("rmm-theme", value);
     document.documentElement.dataset.theme = value;
   }
+
   function cycleTheme(event: { clientX: number; clientY: number }) {
-    const next = theme === "dark" ? "light" : "dark";
+    const next: Theme = theme === "dark" ? "light" : "dark";
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => void;
+    };
     if (!reduce && doc.startViewTransition) {
       const x = event.clientX;
       const y = event.clientY;
-      const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const end = Math.hypot(
+        Math.max(x, innerWidth - x),
+        Math.max(y, innerHeight - y),
+      );
       const transition = doc.startViewTransition(() => applyTheme(next));
-      void (transition as unknown as { ready: Promise<void> }).ready?.then(() => {
-        document.documentElement.animate(
-          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
-          { duration: 420, easing: "cubic-bezier(0.2, 0, 0, 1)", pseudoElement: "::view-transition-new(root)" },
-        );
-      }).catch(() => {});
+      void (transition as unknown as { ready: Promise<void> }).ready
+        ?.then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${end}px at ${x}px ${y}px)`,
+              ],
+            },
+            {
+              duration: 420,
+              easing: "cubic-bezier(0.2, 0, 0, 1)",
+              pseudoElement: "::view-transition-new(root)",
+            },
+          );
+        })
+        .catch(() => {});
       return;
     }
     applyTheme(next);
   }
-  function toggleSidebar() {
-    const next = !collapsed;
-    setCollapsed(next);
-    localStorage.setItem("rmm-sidebar", next ? "collapsed" : "expanded");
-  }
-  const links = navigation.map((item) => (
+
+  const navLinks = navigation.map((item) => (
     <Link
       key={item.href}
       href={item.href}
-      title={collapsed ? item.label : undefined}
+      ref={(node) => {
+        navRefs.current[item.href] = node;
+      }}
+      onClick={() => mobileNav.current?.close()}
+      aria-current={pathname === item.href ? "page" : undefined}
+    >
+      {item.label}
+    </Link>
+  ));
+
+  const mobileLinks = navigation.map((item) => (
+    <Link
+      key={item.href}
+      href={item.href}
       onClick={() => mobileNav.current?.close()}
       aria-current={pathname === item.href ? "page" : undefined}
     >
@@ -302,14 +373,15 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       <span>{item.label}</span>
     </Link>
   ));
+
   const connectForm = (
     <form onSubmit={connect} className="form-stack">
       <p className="muted">
         Connect with a workspace API key. This is a workspace connection, not a
         personal user account.
       </p>
-      <label>
-        Connection name
+      <label className="field">
+        <span>Connection name</span>
         <input
           name="name"
           required
@@ -318,8 +390,8 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           autoComplete="organization"
         />
       </label>
-      <label>
-        Workspace API key
+      <label className="field">
+        <span>Workspace API key</span>
         <input
           name="key"
           type="password"
@@ -345,19 +417,34 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   );
 
   const bootstrapForm = (
-    <form onSubmit={bootstrapWorkspace} className="form-stack panel-section">
+    <form onSubmit={bootstrapWorkspace} className="form-stack">
       <p className="muted">
-        No key yet? Create a workspace and generate its first API key. Save the key before closing.
+        No key yet? Create a workspace and generate its first API key. Save the
+        key before closing.
       </p>
-      <label>
-        Workspace name
-        <input name="workspace_name" required maxLength={128} placeholder="My Workspace" autoComplete="organization" />
+      <label className="field">
+        <span>Workspace name</span>
+        <input
+          name="workspace_name"
+          required
+          maxLength={128}
+          placeholder="My Workspace"
+          autoComplete="organization"
+        />
       </label>
-      <label>
-        Connection name
-        <input name="connection_name" required maxLength={80} placeholder="This browser" />
+      <label className="field">
+        <span>Connection name</span>
+        <input
+          name="connection_name"
+          required
+          maxLength={80}
+          placeholder="This browser"
+        />
       </label>
-      <p className="help">Format: workspace name (1–128 chars), connection name (1–80 chars). The generated key starts with <code>rmm_</code> and is shown once.</p>
+      <p className="help">
+        Format: workspace name (1–128 chars), connection name (1–80 chars). The
+        generated key starts with <code>rmm_</code> and is shown once.
+      </p>
       {bootstrapError && (
         <p role="alert" className="error">
           {bootstrapError}
@@ -369,83 +456,160 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     </form>
   );
 
+  const keyReveal = (
+    <div className="form-stack">
+      <p className="notice" role="status">
+        <span>
+          Workspace created. Save this API key now — it is shown only once.
+        </span>
+      </p>
+      <label className="field">
+        <span>New API key</span>
+        <input
+          readOnly
+          value={createdKey}
+          className="mono"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      </label>
+      <div className="composer-actions">
+        <button
+          className="primary"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(createdKey);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? "Copied" : "Copy API key"}
+        </button>
+        <button
+          onClick={() => {
+            setSelected(pendingConnection);
+            setCreatedKey("");
+            setCopied(false);
+            setPendingConnection("");
+          }}
+        >
+          I saved the key
+        </button>
+      </div>
+      <p className="help">
+        Use this key to connect from another browser or service. You can create
+        more keys from the API keys page.
+      </p>
+    </div>
+  );
+
   return (
-    <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
-      <aside className="sidebar" aria-label="Workspace navigation">
-        <Link href="/" className="brand">
+    <div className="app-shell">
+      <header className="app-header">
+        <Link href="/" className="brand" aria-label="RouteMyModel home">
           <span className="brand-mark">
-            <Icon name="models" size={24} />
+            <Icon name="models" size={22} />
           </span>
-          <span>RouteMyModel</span>
+          <span className="brand-word">RouteMyModel</span>
         </Link>
-        <div className="workspace-picker">
-          <span className="avatar" aria-hidden="true">
-            {connection?.workspace_name.slice(0, 2).toUpperCase() ?? "RM"}
-          </span>
-          <div className="workspace-select">
-            <span className="sr-only" id="workspace-connection-label">Workspace connection</span>
-            <Select
-              label="Workspace connection"
-              value={connection?.id ?? ""}
-              onChange={(v) => setSelected(v)}
-              options={[
-                ...(!connection ? [{ value: "", label: "Connect workspace" }] : []),
-                ...connections.map((c) => ({ value: c.id, label: `${c.name} · ${c.workspace_name}` })),
-              ]}
-            />
-            <code>{connection?.workspace_id ?? "No connection"}</code>
-          </div>
-        </div>
-        <nav aria-label="Main navigation">{links}</nav>
-        <div className="sidebar-footer">
-          <a
-            className="nav-action"
-            href={`${API_BASE}/docs`}
-            target="_blank"
-            rel="noreferrer"
+        <nav className="main-nav" aria-label="Main navigation">
+          {navLinks}
+          <span className="nav-underline" ref={underlineRef} aria-hidden="true" />
+        </nav>
+        <div className="header-right" ref={accountRef}>
+          <span
+            className={`health ${health === "Cluster ready" ? "ok" : "bad"}`}
           >
-            <Icon name="arrow" />
-            <span>API documentation</span>
-          </a>
+            <i />
+            <span className="hide-medium">{health}</span>
+          </span>
           <button
-            className="nav-action theme-button"
+            className="icon-button"
+            onClick={refresh}
+            aria-label="Refresh workspace"
+            title="Refresh workspace"
+          >
+            <Icon name="refresh" />
+          </button>
+          <button
+            className="icon-button"
             title={`Theme: ${theme}. Click to change.`}
             aria-label={`Theme: ${theme}. Click to switch theme.`}
-            onClick={(e) => cycleTheme(e)}
+            onClick={(event) => cycleTheme(event)}
           >
             <Icon name="theme" />
-            <span>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
           </button>
-          <button
-            className="nav-action"
-            title="Workspace access"
-            onClick={() => setPanel(true)}
-          >
-            <Icon name="workspace" />
-            <span>Workspace access</span>
-          </button>
-          {connection && (
+          <div className="account-wrap">
             <button
-              className="nav-action"
-              title="Disconnect workspace"
-              onClick={disconnect}
+              className="avatar"
+              aria-label="Account menu"
+              aria-expanded={accountOpen}
+              onClick={() => setAccountOpen((open) => !open)}
             >
-              <Icon name="disconnect" />
-              <span>Disconnect</span>
+              {(connection?.workspace_name ?? "RM").slice(0, 2).toUpperCase()}
             </button>
-          )}
-          <button
-            className="nav-action"
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={toggleSidebar}
-          >
-            <Icon name="sidebar" />
-            <span>Collapse sidebar</span>
-          </button>
-        </div>
-      </aside>
-      <div className="workspace-main">
-        <header className={`workspace-header ${compactHeader ? "compact" : ""}`}>
+            {accountOpen && (
+              <div className="account-menu" role="menu">
+                <div className="panel-body">
+                  <strong>{connection?.workspace_name ?? "No workspace"}</strong>
+                  <p className="help mono">
+                    {connection?.workspace_id ?? "Not connected"}
+                  </p>
+                </div>
+                <div className="menu-sep" />
+                <Link href="/keys" role="menuitem" onClick={() => setAccountOpen(false)}>
+                  Manage API keys
+                </Link>
+                <a
+                  href={`${API_BASE}/docs`}
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                  onClick={() => setAccountOpen(false)}
+                >
+                  API documentation
+                </a>
+                <button
+                  role="menuitem"
+                  title={`Theme: ${theme}. Click to change.`}
+                  aria-label={`Theme: ${theme}. Click to switch theme.`}
+                  onClick={(event) => {
+                    setAccountOpen(false);
+                    cycleTheme(event);
+                  }}
+                >
+                  <Icon name="theme" size={16} />
+                  Theme: {theme[0].toUpperCase() + theme.slice(1)}
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    setPanel(true);
+                  }}
+                >
+                  <Icon name="workspace" size={16} />
+                  Workspace access
+                </button>
+                {connection && (
+                  <>
+                    <div className="menu-sep" />
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        void disconnect();
+                      }}
+                    >
+                      <Icon name="disconnect" size={16} />
+                      Disconnect
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
           <button
             className="icon-button mobile-menu"
             aria-label="Open navigation"
@@ -453,103 +617,116 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           >
             <Icon name="menu" size={20} />
           </button>
-          <div className="breadcrumbs">
-            <span>{connection?.workspace_name ?? "RouteMyModel"}</span>
-            <span aria-hidden="true">/</span>
-            <strong>
-              {navigation.find((item) => item.href === pathname)?.label ??
-                "Workspace"}
-            </strong>
-          </div>
-          <div className="header-actions">
-            <span
-              className={`health ${health === "Cluster ready" ? "success" : "muted"}`}
-            >
-              <i />
-              {health}
-            </span>
-            <button
-              className="icon-button"
-              onClick={refresh}
-              aria-label="Refresh workspace"
-            >
-              <Icon name="refresh" />
-            </button>
-          </div>
+        </div>
+      </header>
+
+      <main className="page-wrap">
+        {!initialized ? (
+          <div className="skeleton" aria-label="Loading connections" />
+        ) : !connection ? (
+          <section className="onboarding">
+            <span className="eyebrow">WORKSPACE ACCESS</span>
+            <h1>Connect your workspace</h1>
+            {createdKey ? (
+              keyReveal
+            ) : (
+              <>
+                {connectForm}
+                <details className="panel-section">
+                  <summary>Create a new workspace API key</summary>
+                  {bootstrapForm}
+                </details>
+              </>
+            )}
+          </section>
+        ) : (
+          <Context.Provider
+            value={{ connection, revision, refresh, request, theme, setTheme: applyTheme }}
+          >
+            <div key={connection.id}>
+              <div className="workspace-line">
+                <Select
+                  label="Workspace connection"
+                  value={connection.id}
+                  onChange={(value) => setSelected(value)}
+                  options={connections.map((item) => ({
+                    value: item.id,
+                    label: `${item.name} · ${item.workspace_name}`,
+                  }))}
+                />
+                <code>{connection.workspace_id}</code>
+              </div>
+              <div className="route-enter">{children}</div>
+            </div>
+          </Context.Provider>
+        )}
+      </main>
+
+      <dialog ref={mobileNav} className="mobile-nav">
+        <header>
+          <span className="brand-word">RouteMyModel</span>
+          <button
+            className="icon-button"
+            onClick={() => mobileNav.current?.close()}
+            aria-label="Close navigation"
+          >
+            <Icon name="close" />
+          </button>
         </header>
-        <main className="page-content">
-          {!initialized ? (
-            <div className="skeleton" aria-label="Loading connections" />
-          ) : !connection ? (
-            <section className="onboarding">
-              <span className="eyebrow">WORKSPACE ACCESS</span>
-              <h1>Connect your workspace</h1>
-              {createdKey ? (
-                <div className="form-stack">
-                  <p className="notice" role="status"><span>Workspace created. Save this API key now — it is shown only once.</span></p>
-                  <label>
-                    New API key
-                    <input readOnly value={createdKey} className="mono" onFocus={(e) => e.currentTarget.select()} />
-                  </label>
-                  <div className="composer-actions">
-                    <button type="button" className="primary" onClick={async () => { try { await navigator.clipboard.writeText(createdKey); setCopied(true); } catch { setCopied(false); } }}>
-                      <span className="mag-label">{copied ? "Copied" : "Copy API key"}</span>
-                    </button>
-                    <button type="button" onClick={() => { setSelected(pendingConnection); setCreatedKey(""); setCopied(false); setPendingConnection(""); }}>I saved the key</button>
-                  </div>
-                  <p className="help">Use this key to connect from another browser or service. You can create more keys from the API keys page.</p>
-                </div>
-              ) : (
-                <>
-                  {connectForm}
-                  <details className="panel-section" style={{marginTop:24}}>
-                    <summary>Create a new workspace API key</summary>
-                    {bootstrapForm}
-                  </details>
-                </>
-              )}
-            </section>
-          ) : (
-            <Context.Provider
-              value={{ connection, revision, refresh, request }}
-            >
-              <div key={connection.id}>{children}</div>
-            </Context.Provider>
-          )}
-        </main>
-      </div>
-      <dialog ref={mobileNav} className="navigation-drawer">
-        <button
-          className="icon-button drawer-close"
-          onClick={() => mobileNav.current?.close()}
-          aria-label="Close navigation"
-        >
-          <Icon name="close" />
-        </button>
-        <div className="brand">RouteMyModel</div>
-        <nav>{links}</nav>
+        <nav aria-label="Mobile navigation">{mobileLinks}</nav>
         <div className="form-stack">
-          <span className="field-label">Workspace</span>
+          <span className="field-label">Workspace connection</span>
           <Select
             label="Mobile workspace connection"
             value={connection?.id ?? ""}
-            onChange={(v) => { setSelected(v); mobileNav.current?.close(); }}
-            options={connections.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={(value) => {
+              setSelected(value);
+              mobileNav.current?.close();
+            }}
+            options={connections.map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))}
           />
         </div>
-        <button className="nav-action theme-button" onClick={(e) => cycleTheme(e)} aria-label={`Theme: ${theme}. Click to switch theme.`}>
+        <button
+          onClick={(event) => cycleTheme(event)}
+          aria-label={`Theme: ${theme}. Click to switch theme.`}
+        >
           <Icon name="theme" />
-          <span>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
+          Theme: {theme[0].toUpperCase() + theme.slice(1)}
         </button>
+        <a
+          href={`${API_BASE}/docs`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => mobileNav.current?.close()}
+        >
+          <Icon name="arrow" />
+          API documentation
+        </a>
         <button
           onClick={() => {
             mobileNav.current?.close();
             setPanel(true);
           }}
         >
+          <Icon name="workspace" />
           Workspace access
         </button>
+        {connection && (
+          <button
+            onClick={() => {
+              mobileNav.current?.close();
+              void disconnect();
+            }}
+          >
+            <Icon name="disconnect" />
+            Disconnect
+          </button>
+        )}
       </dialog>
+
       {panel && (
         <Drawer
           title="Workspace access"
@@ -559,9 +736,9 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           }}
         >
           {connection && (
-            <section className="panel-section">
+            <section>
               <h2>{connection.workspace_name}</h2>
-              <code>{connection.workspace_id}</code>
+              <p className="help mono">{connection.workspace_id}</p>
               <p className="muted">{connection.access}</p>
               <Link href="/keys" onClick={() => setPanel(false)}>
                 Manage API keys →
@@ -587,11 +764,11 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
                 }
               }}
             >
-              <label>
-                Connection name
+              <label className="field">
+                <span>Connection name</span>
                 <input
                   value={rename}
-                  onChange={(e) => setRename(e.target.value)}
+                  onChange={(event) => setRename(event.target.value)}
                   placeholder={connection.name}
                   required
                   maxLength={80}
@@ -600,22 +777,15 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
               <button disabled={!rename.trim()}>Rename connection</button>
             </form>
           )}
-          <h2>Connect workspace</h2>
-          {connectForm}
-          <details className="panel-section" style={{marginTop:24}}>
+          <div className="panel-section">
+            <h2>Connect workspace</h2>
+            {connectForm}
+          </div>
+          <details className="panel-section">
             <summary>Create a new workspace API key</summary>
             {bootstrapForm}
           </details>
-          {createdKey && (
-            <div className="form-stack panel-section">
-              <p className="notice" role="status"><span>New API key created. Save it now — shown only once.</span></p>
-              <code className="secret-value">{createdKey}</code>
-              <div className="composer-actions">
-                <button type="button" className="primary" onClick={async () => { try { await navigator.clipboard.writeText(createdKey); setCopied(true);} catch {} }}>{copied ? "Copied" : "Copy API key"}</button>
-                <button type="button" onClick={() => { setSelected(pendingConnection || selected); setCreatedKey(""); setCopied(false); setPendingConnection(""); }}>I saved the key</button>
-              </div>
-            </div>
-          )}
+          {createdKey && <div className="panel-section">{keyReveal}</div>}
         </Drawer>
       )}
     </div>

@@ -1,13 +1,11 @@
 "use client";
+
 import Link from "next/link";
 import { type Model, type Usage, useResource } from "../data";
 import { useWorkspace } from "../WorkspaceShell";
 import Icon from "../Icon";
-import { useEffect, useState } from "react";
-function Odometer({ value }: { value: string | number }) {
-  const text = String(value);
-  return <span className="odometer" key={text}>{text.split("").map((c, i) => /\d/.test(c) ? <span className="odo-digit" style={{animationDelay:`${i*18}ms`}} key={`${i}-${c}`}>{c}</span> : <span key={i}>{c}</span>)}</span>;
-}
+import ModelArtwork from "../ModelArtwork";
+
 export default function Overview() {
   const { connection } = useWorkspace();
   const models = useResource<Model[]>("/models", []);
@@ -19,66 +17,88 @@ export default function Overview() {
           usage.data.length,
       )
     : null;
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setMounted(true), 0); return () => clearTimeout(t); }, []);
+  const routes = models.data.filter((model) => model.status === "active").slice(0, 3);
+
   return (
     <>
-      <div className={`page-title ${mounted ? "reveal" : ""}`}>
+      <div className="page-head">
         <div>
           <span className="eyebrow">{connection.workspace_id}</span>
           <h1>Overview</h1>
           <p>{connection.workspace_name} · Model operations at a glance.</p>
         </div>
-        <Link href="/models" className="button primary">
-          <Icon name="plus" />
-          Register model
-        </Link>
+        <div className="actions">
+          <Link href="/models" className="btn--primary">
+            <Icon name="plus" />
+            Register model
+          </Link>
+        </div>
       </div>
+
       {(models.error || usage.error) && (
         <p className="error" role="alert">
           {models.error || usage.error}
         </p>
       )}
-      <section className={`metrics ${mounted ? "reveal" : ""}`} aria-label="Workspace metrics" style={{animationDelay:"40ms"}}>
-        <div>
-          <span>Accessible models</span>
-          <strong>{models.loading ? "—" : <Odometer value={models.data.length} />}</strong>
+
+      <section className="metrics" aria-label="Workspace metrics">
+        <div className="metric">
+          <span className="value numeric">
+            {models.loading ? "—" : models.data.length}
+          </span>
+          <span className="label">Accessible models</span>
+          <span className="scope">catalog</span>
         </div>
-        <div>
-          <span>Recent requests</span>
-          <strong>{usage.loading ? "—" : <Odometer value={usage.data.length} />}</strong>
+        <div className="metric">
+          <span className="value numeric">
+            {usage.loading ? "—" : usage.data.length}
+            <span className="unit"> req</span>
+          </span>
+          <span className="label">Recent requests</span>
+          <span className="scope">latest 50</span>
         </div>
-        <div>
-          <span>Average latency</span>
-          <strong>{average === null ? "—" : <><Odometer value={average} /> ms</>}</strong>
+        <div className="metric">
+          <span className="value numeric">
+            {average === null ? "—" : average}
+            {average !== null && <span className="unit"> ms</span>}
+          </span>
+          <span className="label">Average latency</span>
+          <span className="scope">recorded requests</span>
         </div>
-        <div>
-          <span>Recorded errors</span>
-          <strong>{usage.loading ? "—" : <Odometer value={errors} />}</strong>
+        <div className="metric">
+          <span className="value numeric">
+            {usage.loading ? "—" : errors}
+          </span>
+          <span className="label">Recorded errors</span>
+          <span className="scope">status ≥ 400</span>
         </div>
       </section>
       <p className="table-caption">
         Request metrics cover the latest {usage.data.length} recorded requests,
         up to 50. Token totals are not recorded.
       </p>
+
       {!models.loading && !models.data.length && (
-        <section className="empty onboarding-empty">
+        <section className="empty">
           <Icon name="models" size={28} />
-          <h2>Register your first model</h2>
+          <strong>Register your first model</strong>
           <p>
             Choose a runtime, then upload a GGUF file or use the configured
             inference server.
           </p>
-          <Link className="button primary" href="/models">
+          <Link className="btn--primary" href="/models">
             Open model catalog
           </Link>
         </section>
       )}
-      <div className={`overview-columns ${mounted ? "reveal" : ""}`} style={{animationDelay:"80ms"}}>
+
+      <div className="overview-columns">
         <section>
-          <div className="section-heading">
+          <div className="subhead">
             <h2>Recent requests</h2>
-            <Link href="/usage">View usage →</Link>
+            <Link className="text-button" href="/usage">
+              View usage →
+            </Link>
           </div>
           <div className="table-wrap">
             <table>
@@ -93,7 +113,7 @@ export default function Overview() {
                 {usage.data.slice(0, 8).map((row) => (
                   <tr key={row.id}>
                     <td>
-                      <code>{row.model_id}</code>
+                      <code title={row.model_id}>{row.model_id}</code>
                     </td>
                     <td>
                       <span
@@ -106,7 +126,7 @@ export default function Overview() {
                           : `Error ${row.status_code}`}
                       </span>
                     </td>
-                    <td>{row.latency_ms} ms</td>
+                    <td className="numeric">{row.latency_ms} ms</td>
                   </tr>
                 ))}
                 {!usage.data.length && (
@@ -120,33 +140,70 @@ export default function Overview() {
             </table>
           </div>
         </section>
-        <section className="quick-actions">
-          <h2>Workspace tools</h2>
-          <Link href="/models">
-            <Icon name="models" />
-            <div>
-              <strong>Model catalog</strong>
-              <span>Manage runtimes and artifacts</span>
-            </div>
-            <Icon name="arrow" />
-          </Link>
-          <Link href="/playground">
-            <Icon name="playground" />
-            <div>
-              <strong>Playground</strong>
-              <span>Test a model with a prompt</span>
-            </div>
-            <Icon name="arrow" />
-          </Link>
-          <Link href="/keys">
-            <Icon name="keys" />
-            <div>
-              <strong>API access</strong>
-              <span>Create and manage credentials</span>
-            </div>
-            <Icon name="arrow" />
-          </Link>
-        </section>
+
+        <aside>
+          <div className="subhead">
+            <h2>Routing path</h2>
+            <Link className="text-button" href="/models">
+              Catalog →
+            </Link>
+          </div>
+          <div className="route-diagram">
+            <svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                d="M20 70 C90 20, 210 120, 280 55"
+                fill="none"
+                stroke="var(--rule)"
+                strokeWidth="2"
+                strokeDasharray="5 6"
+              />
+            </svg>
+            {routes.length ? (
+              routes.map((model, index) => (
+                <div className="route-node" key={model.id}>
+                  <ModelArtwork seed={model.id} mini className="mini-art" />
+                  <span className="truncate" title={model.id}>
+                    {model.id}
+                  </span>
+                  <span className="route-dot" style={{ left: `${28 + index * 22}%` }} />
+                </div>
+              ))
+            ) : (
+              <div className="route-node">
+                <Icon name="models" size={24} />
+                <span>No active models</span>
+              </div>
+            )}
+          </div>
+
+          <div className="quick-actions">
+            <h2 className="section-title">Workspace tools</h2>
+            <Link href="/models">
+              <Icon name="models" />
+              <span>
+                <strong>Model catalog</strong>
+                <span>Manage runtimes and artifacts</span>
+              </span>
+              <Icon name="arrow" />
+            </Link>
+            <Link href="/playground">
+              <Icon name="playground" />
+              <span>
+                <strong>Playground</strong>
+                <span>Test a model with a prompt</span>
+              </span>
+              <Icon name="arrow" />
+            </Link>
+            <Link href="/keys">
+              <Icon name="keys" />
+              <span>
+                <strong>API access</strong>
+                <span>Create and manage credentials</span>
+              </span>
+              <Icon name="arrow" />
+            </Link>
+          </div>
+        </aside>
       </div>
     </>
   );

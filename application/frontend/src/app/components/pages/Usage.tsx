@@ -1,7 +1,9 @@
 "use client";
+
 import { useState } from "react";
 import { useResource, type Usage as UsageRow, date } from "../data";
 import Select from "../Select";
+
 export default function Usage() {
   const [now] = useState(Date.now);
   const resource = useResource<UsageRow[]>("/usage", []);
@@ -13,16 +15,18 @@ export default function Usage() {
       (days === "all" ||
         new Date(row.created_at).getTime() >= now - Number(days) * 86400000),
   );
+  const peak = rows.reduce((max, row) => Math.max(max, row.latency_ms), 0);
+
   function exportRows() {
     const csv = [
       "model,provider,status,latency_ms,created_at",
-      ...rows.map((r) =>
+      ...rows.map((row) =>
         [
-          r.model_id,
-          r.provider,
-          String(r.status_code),
-          String(r.latency_ms),
-          r.created_at,
+          row.model_id,
+          row.provider,
+          String(row.status_code),
+          String(row.latency_ms),
+          row.created_at,
         ]
           .map(
             (value) =>
@@ -38,28 +42,56 @@ export default function Usage() {
     link.click();
     URL.revokeObjectURL(url);
   }
+
   return (
     <>
-      <div className="page-title">
+      <div className="page-head">
         <div>
+          <span className="eyebrow">WORKSPACE ACTIVITY</span>
           <h1>Usage</h1>
           <p>Recent inference requests for this workspace.</p>
         </div>
-        <button onClick={exportRows} disabled={!rows.length}>
-          Export visible rows
-        </button>
+        <div className="actions">
+          <button className="btn--sm" onClick={exportRows} disabled={!rows.length}>
+            Export visible rows
+          </button>
+        </div>
       </div>
-      <div className="toolbar">
-        <Select label="Filter by model" value={model} onChange={setModel} options={[{value:"",label:"All models"}, ...[...new Set(resource.data.map((r) => r.model_id))].map((id) => ({value:id,label:id}))]} />
-        <Select label="Date range" value={days} onChange={setDays} options={[{value:"all",label:"All recent requests"},{value:"1",label:"Last 24 hours"},{value:"7",label:"Last 7 days"},{value:"30",label:"Last 30 days"}]} />
-        <span className="muted">{rows.length} requests</span>
+
+      <div className="toolbar-inline">
+        <Select label="Filter by model" value={model} onChange={setModel} options={[{ value: "", label: "All models" }, ...[...new Set(resource.data.map((row) => row.model_id))].map((id) => ({ value: id, label: id }))]} />
+        <Select label="Date range" value={days} onChange={setDays} options={[{ value: "all", label: "All recent requests" }, { value: "1", label: "Last 24 hours" }, { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }]} />
+        <span className="result-count">{rows.length} requests</span>
       </div>
+
       {resource.error && (
         <p className="error" role="alert">
           {resource.error}
-          <button onClick={resource.reload}>Retry</button>
+          <button className="btn--sm" onClick={resource.reload}>
+            Retry
+          </button>
         </p>
       )}
+
+      {rows.length ? (
+        <div className="chart" role="img" aria-label="Latency of visible requests">
+          {rows.map((row) => (
+            <button
+              className="chart-bar"
+              key={row.id}
+              style={{
+                height: `${peak ? Math.max(8, (row.latency_ms / peak) * 100) : 8}%`,
+              }}
+              title={`${row.model_id} · ${row.latency_ms} ms · ${date(row.created_at)}`}
+              aria-label={`${row.model_id}, ${row.latency_ms} milliseconds. Filter to this model.`}
+              onClick={() => setModel(row.model_id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="chart-empty">No latency data for this view.</div>
+      )}
+
       <div className="table-wrap">
         <table>
           <thead>
@@ -80,25 +112,25 @@ export default function Usage() {
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
-                <tr key={r.id}>
+              rows.map((row) => (
+                <tr key={row.id}>
                   <td>
-                    <code>{r.model_id}</code>
+                    <code title={row.model_id}>{row.model_id}</code>
                   </td>
-                  <td className="hide-small">{r.provider}</td>
+                  <td className="hide-small">{row.provider}</td>
                   <td>
                     <span
-                      className={r.status_code < 400 ? "success" : "error-text"}
+                      className={row.status_code < 400 ? "success" : "error-text"}
                     >
-                      {r.status_code < 400 ? "Completed" : "Failed"} ·{" "}
-                      {r.status_code}
+                      {row.status_code < 400 ? "Completed" : "Failed"} ·{" "}
+                      {row.status_code}
                     </span>
                   </td>
-                  <td>{r.latency_ms} ms</td>
+                  <td className="numeric">{row.latency_ms} ms</td>
                   <td className="hide-small">
-                    {r.stream ? "Streaming" : "JSON"}
+                    {row.stream ? "Streaming" : "JSON"}
                   </td>
-                  <td className="hide-medium">{date(r.created_at)}</td>
+                  <td className="hide-medium">{date(row.created_at)}</td>
                 </tr>
               ))
             )}

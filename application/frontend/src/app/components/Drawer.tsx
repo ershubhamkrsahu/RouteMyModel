@@ -29,7 +29,7 @@ export default function Drawer({
   return (
     <dialog
       ref={ref}
-      className="context-panel"
+      className="sheet"
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
@@ -46,7 +46,7 @@ export default function Drawer({
           <Icon name="close" size={20} />
         </button>
       </header>
-      <div className="panel-body">{children}</div>
+      <div className="sheet-body">{children}</div>
     </dialog>
   );
 }
