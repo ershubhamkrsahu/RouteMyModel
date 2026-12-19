@@ -126,6 +126,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: ""
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-https://routemymodel.137.23.54.37.sslip.io}
     container_name: routemymodel-frontend
     ports:
       - "127.0.0.1:3000:3000"

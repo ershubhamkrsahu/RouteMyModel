@@ -25,7 +25,10 @@ export default function OpenGraphImage() {
           ROUTEMYMODEL
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div style={{ fontSize: 64, lineHeight: 1.08, fontWeight: 700, letterSpacing: -2 }}>Model inference,<br />under control.</div>
+          <div style={{ display: "flex", flexDirection: "column", fontSize: 64, lineHeight: 1.08, fontWeight: 700, letterSpacing: -2 }}>
+            <span>Model inference,</span>
+            <span>under control.</span>
+          </div>
           <div style={{ fontSize: 25, color: "#a1a1aa" }}>Route models. Validate artifacts. Run inference.</div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, color: "#71717a" }}>

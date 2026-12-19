@@ -13,6 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://routemymodel.137.23.54.37.sslip.io",
+  ),
   title: "RouteMyModel | Model Inference Control Plane",
   description:
     "Route models across isolated workspaces, validate model artifacts, and run OpenAI-compatible inference from one control plane.",
