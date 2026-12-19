@@ -1,20 +1,15 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  Card,
-  Separator,
-  Spinner,
-  Switch,
-  Textarea,
-  Window,
-} from "@bruceblay/materia-ui";
+import { ArrowUpRight, Copy, Loader2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { useResource, type Model } from "../data";
 import { responseData, useWorkspace } from "../WorkspaceShell";
-import Icon from "../Icon";
 import Select from "../Select";
 import ModelArtwork from "../ModelArtwork";
 
@@ -146,106 +141,115 @@ export default function Playground() {
   }
 
   return (
-    <>
-      <div className="page-head">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="eyebrow">INFERENCE</span>
-          <h1>Playground</h1>
-          <p>Test inference in {connection.workspace_name}.</p>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Inference
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight">Playground</h1>
+          <p className="text-sm text-muted-foreground">
+            Test inference in {connection.workspace_name}.
+          </p>
         </div>
-        <div className="actions">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy || !turns.length}
-            onClick={() => {
-              setTurns([]);
-              setError("");
-              setStatus("");
-            }}
-          >
-            Clear conversation
-          </Button>
-        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy || !turns.length}
+          onClick={() => {
+            setTurns([]);
+            setError("");
+            setStatus("");
+          }}
+        >
+          Clear conversation
+        </Button>
       </div>
 
-      <div className="chat-layout">
-        <section className="chat-column">
-          <div className="toolbar">
-            <div className="model-picker field">
-              <span>Model</span>
-              <Select
-                label="Model ID"
-                value={modelId}
-                onChange={setSelected}
-                disabled={busy}
-                options={[
-                  {
-                    value: "",
-                    label: models.loading
-                      ? "Loading models…"
-                      : "Choose a model",
-                  },
-                  ...available.map((model) => ({
-                    value: model.id,
-                    label: `${model.id} · ${model.provider}`,
-                  })),
-                ]}
-              />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="flex min-h-[calc(100vh-18rem)] flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 min-w-64 flex-1 max-w-sm">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground shrink-0">
+                Model
+              </Label>
+              <div className="flex-1">
+                <Select
+                  label="Model ID"
+                  value={modelId}
+                  onChange={setSelected}
+                  disabled={busy}
+                  options={[
+                    {
+                      value: "",
+                      label: models.loading
+                        ? "Loading models…"
+                        : "Choose a model",
+                    },
+                    ...available.map((model) => ({
+                      value: model.id,
+                      label: `${model.id} · ${model.provider}`,
+                    })),
+                  ]}
+                />
+              </div>
             </div>
-            <span className="muted" role="status">
+            <span className="text-xs text-muted-foreground" role="status">
               {status}
             </span>
           </div>
 
-          <div className="conversation" aria-live="polite" aria-busy={busy}>
+          <div
+            className="flex flex-1 flex-col gap-4"
+            aria-live="polite"
+            aria-busy={busy}
+          >
             {!turns.length && (
-              <Window className="chat-empty">
-                <div className="empty-art">
+              <Card className="flex flex-1 flex-col items-center justify-center gap-3 border-dashed py-12 text-center">
+                <div className="h-24 w-36 overflow-hidden rounded-lg border">
                   <ModelArtwork seed="playground" />
                 </div>
-                <h2>Send a prompt</h2>
-                <p className="muted">
-                  Select an available model to test its response.
-                </p>
-              </Window>
+                <div className="space-y-1">
+                  <h2 className="text-lg font-semibold">Send a prompt</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Select an available model to test its response.
+                  </p>
+                </div>
+              </Card>
             )}
             {turns.map((turn, index) => (
               <Fragment key={index}>
-                <article className="msg user">
-                  <Window compact className="bubble">
+                <article className="ml-auto flex max-w-[85%] flex-col items-end gap-1">
+                  <div className="rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground whitespace-pre-wrap break-words">
                     {turn.prompt}
-                  </Window>
-                  <div className="msg-meta">
-                    <span>YOU</span>
                   </div>
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    YOU
+                  </span>
                 </article>
-                <article className="msg assistant">
-                  <Window compact className="bubble">
+                <article className="mr-auto flex max-w-[85%] flex-col items-start gap-1">
+                  <Card className="rounded-2xl rounded-bl-sm px-4 py-2.5 text-sm whitespace-pre-wrap break-words">
                     {turn.response ? (
                       turn.response
                     ) : busy && index === turns.length - 1 ? (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 10,
-                        }}
-                      >
-                        <Spinner label="Waiting for response" />
+                      <span className="inline-flex items-center gap-2 text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" />
                         <span>Waiting for response…</span>
                       </span>
                     ) : (
-                      "No response received."
+                      <span className="text-muted-foreground">
+                        No response received.
+                      </span>
                     )}
-                  </Window>
-                  <div className="msg-meta">
+                  </Card>
+                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <span>{modelId || "MODEL"}</span>
                     {turn.response && (
-                      <button
+                      <Button
                         type="button"
-                        className="text-button"
+                        variant="ghost"
+                        size="xs"
                         onClick={async () => {
                           try {
                             await navigator.clipboard.writeText(turn.response);
@@ -257,8 +261,9 @@ export default function Playground() {
                           }
                         }}
                       >
-                        Copy response
-                      </button>
+                        <Copy className="size-3" />
+                        Copy
+                      </Button>
                     )}
                   </div>
                 </article>
@@ -267,14 +272,14 @@ export default function Playground() {
           </div>
 
           {(error || models.error) && (
-            <Alert variant="destructive" style={{ marginBottom: 12 }}>
+            <Alert variant="destructive">
               <AlertDescription>{error || models.error}</AlertDescription>
             </Alert>
           )}
 
-          <Window className="composer">
+          <Card className="sticky bottom-4 p-3">
             <form
-              className="form-stack"
+              className="space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 void send();
@@ -299,12 +304,12 @@ export default function Playground() {
                   }
                 }}
               />
-              <div className="composer-actions">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {turns.length > 0 && (
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
                     disabled={busy}
                     onClick={() => send(turns[turns.length - 1].prompt)}
                   >
@@ -321,60 +326,61 @@ export default function Playground() {
                     Stop generation
                   </Button>
                 ) : (
-                  <Button
-                    type="submit"
-                    disabled={!modelId || !prompt.trim()}
-                  >
+                  <Button type="submit" disabled={!modelId || !prompt.trim()}>
                     Send prompt
-                    <Icon name="arrow" size={15} />
+                    <ArrowUpRight className="size-4" />
                   </Button>
                 )}
               </div>
             </form>
-          </Window>
+          </Card>
         </section>
 
-        <Separator orientation="vertical" />
-
-        <aside className="chat-inspector">
+        <aside className="lg:sticky lg:top-20 lg:self-start">
           <Card>
-            <div className="subhead">
-              <h2>Request settings</h2>
-            </div>
-            <div className="settings-row">
-              <div>
-                <div className="label">Stream response</div>
-              </div>
-              <div>
+            <CardHeader>
+              <CardTitle className="text-base">Request settings</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="stream-toggle" className="text-sm font-normal">
+                  Stream response
+                </Label>
                 <Switch
-                  aria-label="Stream response"
+                  id="stream-toggle"
                   checked={stream}
                   disabled={busy}
                   onCheckedChange={setStream}
                 />
               </div>
-            </div>
-            <dl className="meta-rows">
-              <div className="meta-row">
-                <dt>Model</dt>
-                <dd className="mono">{modelId || "Not selected"}</dd>
-              </div>
-              <div className="meta-row">
-                <dt>Workspace</dt>
-                <dd>{connection.workspace_name}</dd>
-              </div>
-            </dl>
-            <details className="panel-section">
-              <summary>Request details</summary>
-              <p className="help" style={{ marginTop: 8 }}>
-                Each request sends the current prompt. Context length and output
-                limits are configured by the runtime.
-              </p>
-              <code className="break-anywhere">POST /v1/chat/completions</code>
-            </details>
+              <dl className="divide-y text-sm">
+                <div className="flex justify-between gap-2 py-2.5">
+                  <dt className="text-muted-foreground">Model</dt>
+                  <dd className="font-mono text-xs truncate">
+                    {modelId || "Not selected"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2 py-2.5">
+                  <dt className="text-muted-foreground">Workspace</dt>
+                  <dd className="truncate">{connection.workspace_name}</dd>
+                </div>
+              </dl>
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer font-medium text-foreground">
+                  Request details
+                </summary>
+                <p className="mt-2">
+                  Each request sends the current prompt. Context length and
+                  output limits are configured by the runtime.
+                </p>
+                <code className="mt-1 block font-mono break-all">
+                  POST /v1/chat/completions
+                </code>
+              </details>
+            </CardContent>
           </Card>
         </aside>
       </div>
-    </>
+    </div>
   );
 }

@@ -1,17 +1,16 @@
 "use client";
 
-import { Avatar, AvatarFallback } from "@bruceblay/materia-ui";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { stableHash } from "../lib/visual";
 
-const ORB_COLORS = [
-  "#5ce46c", // Magic
-  "#38c8e8", // Support
-  "#f0e442", // Command
-  "#b87cff", // Independent
-  "#e83838", // Summon
+const AVATAR_TONES = [
+  "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900",
+  "bg-slate-800 text-slate-50 dark:bg-slate-200 dark:text-slate-900",
+  "bg-stone-800 text-stone-50 dark:bg-stone-200 dark:text-stone-900",
+  "bg-neutral-800 text-neutral-50 dark:bg-neutral-200 dark:text-neutral-900",
 ];
 
-/** Deterministic FF7-themed workspace avatar using Materia UI's Avatar frame. */
+/** Deterministic shadcn Avatar for the connected workspace. */
 export default function WorkspaceAvatar({
   workspaceId,
   workspaceName,
@@ -22,12 +21,12 @@ export default function WorkspaceAvatar({
   className?: string;
 }) {
   const initials = (workspaceName || "WS").slice(0, 2).toUpperCase();
-  const accent = ORB_COLORS[stableHash(`avatar:${workspaceId}`) % ORB_COLORS.length];
+  const tone = AVATAR_TONES[stableHash(`avatar:${workspaceId}`) % AVATAR_TONES.length];
 
   return (
     <Avatar size="sm" className={className}>
-      <AvatarFallback>
-        <span style={{ color: accent }}>{initials}</span>
+      <AvatarFallback className={`text-xs font-semibold ${tone}`}>
+        {initials}
       </AvatarFallback>
     </Avatar>
   );

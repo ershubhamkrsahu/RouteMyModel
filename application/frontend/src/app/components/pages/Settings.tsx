@@ -1,183 +1,194 @@
 "use client";
 
 import Link from "next/link";
-import { Badge, Switch, Window } from "@bruceblay/materia-ui";
-import { MAKO_THEMES, useWorkspace } from "../WorkspaceShell";
+import { useTheme } from "next-themes";
+import { Monitor, Moon, Sun } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { useWorkspace } from "../WorkspaceShell";
 import { useResource, bytes } from "../data";
 
 export default function Settings() {
-  const {
-    connection,
-    makoTheme,
-    setMakoTheme,
-    soundEnabled,
-    setSoundEnabled,
-    notify,
-  } = useWorkspace();
+  const { connection } = useWorkspace();
+  const { theme, setTheme } = useTheme();
   const workspace = useResource<{ max_artifact_bytes: number }>("/workspace", {
     max_artifact_bytes: 0,
   });
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <span className="eyebrow">CONFIGURATION</span>
-          <h1>Settings</h1>
-          <p>Workspace configuration, window color, and audio.</p>
-        </div>
+    <div className="space-y-6">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          Configuration
+        </p>
+        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+        <p className="text-sm text-muted-foreground">
+          Workspace configuration and appearance.
+        </p>
       </div>
 
-      <div className="settings-layout">
-        <nav className="section-index" aria-label="Settings sections">
-          <a href="#workspace">Workspace</a>
-          <a href="#appearance">Appearance</a>
-          <a href="#security">Security</a>
-          <a href="#storage">Storage</a>
+      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <nav
+          className="flex flex-wrap gap-1 lg:sticky lg:top-20 lg:flex-col lg:self-start"
+          aria-label="Settings sections"
+        >
+          {[
+            ["#workspace", "Workspace"],
+            ["#appearance", "Appearance"],
+            ["#security", "Security"],
+            ["#storage", "Storage"],
+          ].map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              className={buttonVariants({
+                variant: "ghost",
+                size: "sm",
+                className: "justify-start",
+              })}
+            >
+              {label}
+            </a>
+          ))}
         </nav>
 
-        <div>
-          <Window id="workspace" className="settings-section">
-            <div className="subhead">
-              <h2>Workspace</h2>
-            </div>
-            {[
-              ["Name", connection.workspace_name],
-              ["Identifier", connection.workspace_id],
-              ["Access", connection.access],
-              ["Connection", connection.name],
-            ].map(([label, value]) => (
-              <div className="settings-row" key={label}>
-                <div>
-                  <div className="label">{label}</div>
+        <div className="space-y-6">
+          <Card id="workspace" className="scroll-mt-20">
+            <CardHeader>
+              <CardTitle>Workspace</CardTitle>
+              <CardDescription>
+                Active workspace connection details.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y">
+              {[
+                ["Name", connection.workspace_name],
+                ["Identifier", connection.workspace_id],
+                ["Access", connection.access],
+                ["Connection", connection.name],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="grid gap-1 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4"
+                >
+                  <div className="text-sm font-medium">{label}</div>
+                  <div className="font-mono text-sm text-muted-foreground break-all">
+                    {value}
+                  </div>
                 </div>
-                <div className="value mono">{value}</div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card id="appearance" className="scroll-mt-20">
+            <CardHeader>
+              <CardTitle>Appearance</CardTitle>
+              <CardDescription>
+                Choose between light, dark, or system color theme.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="inline-flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant={theme === "light" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setTheme("light")}
+                >
+                  <Sun className="size-4" />
+                  Light
+                </Button>
+                <Button
+                  type="button"
+                  variant={theme === "dark" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setTheme("dark")}
+                >
+                  <Moon className="size-4" />
+                  Dark
+                </Button>
+                <Button
+                  type="button"
+                  variant={theme === "system" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setTheme("system")}
+                >
+                  <Monitor className="size-4" />
+                  System
+                </Button>
               </div>
-            ))}
-          </Window>
+            </CardContent>
+          </Card>
 
-          <Window id="appearance" className="settings-section">
-            <div className="subhead">
-              <h2>Window Color & Sound</h2>
-            </div>
-            <p className="muted">
-              Choose one of the 6 classic FF7 window color gradients. Your
-              preference is stored on this device.
-            </p>
-            <div
-              className="theme-swatches"
-              role="group"
-              aria-label="Window color theme"
-            >
-              {MAKO_THEMES.map((preset) => {
-                const active = makoTheme === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={active}
-                    className="mako-window mako-window--compact theme-swatch"
-                    style={
-                      {
-                        "--mako-win-tl": preset.corners[0],
-                        "--mako-win-tr": preset.corners[1],
-                        "--mako-win-bl": preset.corners[2],
-                        "--mako-win-br": preset.corners[3],
-                      } as React.CSSProperties
-                    }
-                    onClick={() => {
-                      setMakoTheme(preset.id);
-                      notify("Window Color", preset.label);
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        width: "100%",
-                      }}
-                    >
-                      <span>{preset.label}</span>
-                      {active && <Badge variant="yellow">Active</Badge>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          <Card id="security" className="scroll-mt-20">
+            <CardHeader>
+              <CardTitle>Security and API access</CardTitle>
+              <CardDescription>
+                Connections use a server-managed session tied to the originating
+                key. Revoking or expiring that key also disables the connection.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/keys">
+                Manage API keys
+              </Link>
+            </CardContent>
+          </Card>
 
-            <div className="settings-row" style={{ marginTop: 18 }}>
-              <div>
-                <div className="label">Menu sound effects</div>
-                <div className="detail">
-                  Classic Web Audio cursor and confirm chimes
+          <Card id="storage" className="scroll-mt-20">
+            <CardHeader>
+              <CardTitle>Storage</CardTitle>
+              <CardDescription>
+                Artifact upload limits and verification policy.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="divide-y">
+                <div className="grid gap-1 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4">
+                  <div>
+                    <div className="text-sm font-medium">Upload limit</div>
+                    <div className="text-xs text-muted-foreground">
+                      Maximum size for one artifact
+                    </div>
+                  </div>
+                  <div className="text-sm">
+                    {workspace.data.max_artifact_bytes
+                      ? bytes(workspace.data.max_artifact_bytes)
+                      : "Unavailable"}
+                  </div>
+                </div>
+                <div className="grid gap-1 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4">
+                  <div className="text-sm font-medium">Validation</div>
+                  <div className="text-sm text-muted-foreground">
+                    SHA-256 integrity verification before inference
+                  </div>
+                </div>
+                <div className="grid gap-1 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4">
+                  <div className="text-sm font-medium">Model deletion</div>
+                  <div className="text-sm text-muted-foreground">
+                    Permanent cleanup of owned files, with retries if storage is
+                    unavailable
+                  </div>
                 </div>
               </div>
-              <div className="value">
-                <Switch
-                  aria-label="Menu sound effects"
-                  checked={soundEnabled}
-                  offLabel="Muted"
-                  onLabel="On"
-                  onCheckedChange={setSoundEnabled}
-                />
-              </div>
-            </div>
-          </Window>
-
-          <Window id="security" className="settings-section">
-            <div className="subhead">
-              <h2>Security and API access</h2>
-            </div>
-            <p className="muted" style={{ marginBottom: 14 }}>
-              Connections use a server-managed session tied to the originating
-              key. Revoking or expiring that key also disables the connection.
-            </p>
-            <Link className="mako-button mako-button--sm" href="/keys">
-              Manage API keys
-            </Link>
-          </Window>
-
-          <Window id="storage" className="settings-section">
-            <div className="subhead">
-              <h2>Storage</h2>
-            </div>
-            <div className="settings-row">
-              <div>
-                <div className="label">Upload limit</div>
-                <div className="detail">Maximum size for one artifact</div>
-              </div>
-              <div className="value">
-                {workspace.data.max_artifact_bytes
-                  ? bytes(workspace.data.max_artifact_bytes)
-                  : "Unavailable"}
-              </div>
-            </div>
-            <div className="settings-row">
-              <div>
-                <div className="label">Validation</div>
-              </div>
-              <div className="value">
-                SHA-256 integrity verification before inference
-              </div>
-            </div>
-            <div className="settings-row">
-              <div>
-                <div className="label">Model deletion</div>
-              </div>
-              <div className="value">
-                Permanent cleanup of owned files, with retries if storage is
-                unavailable
-              </div>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <Link className="text-button" href="/models">
+              <Separator />
+              <Link
+                className="inline-block text-sm font-medium text-primary hover:underline"
+                href="/models"
+              >
                 Manage model artifacts →
               </Link>
-            </div>
-          </Window>
+            </CardContent>
+          </Card>
         </div>
       </div>
-    </>
+    </div>
   );
 }

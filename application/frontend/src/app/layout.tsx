@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import "@bruceblay/materia-ui/styles.css";
+import { ThemeProvider } from "next-themes";
 import WorkspaceShell from "./components/WorkspaceShell";
 import "./globals.css";
 
@@ -21,11 +21,11 @@ export const metadata: Metadata = {
   ),
   title: "RouteMyModel | Model catalog and inference routing",
   description:
-    "Browse a warm catalog of workspace models, inspect artifacts, and run OpenAI-compatible inference from one control plane.",
+    "Browse workspace models, inspect artifacts, and run OpenAI-compatible inference from one control plane.",
   openGraph: {
     title: "RouteMyModel | Model catalog and inference routing",
     description:
-      "Browse a warm catalog of workspace models, inspect artifacts, and run OpenAI-compatible inference from one control plane.",
+      "Browse workspace models, inspect artifacts, and run OpenAI-compatible inference from one control plane.",
     siteName: "RouteMyModel",
     type: "website",
   },
@@ -41,12 +41,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
       <body>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{const t=localStorage.getItem('rmm-mako-theme');const v=['mako','crimson','amethyst','midnight','gold'];if(v.includes(t)){document.documentElement.dataset.makoTheme=t}else{delete document.documentElement.dataset.makoTheme}}catch{}`,
-          }}
-        />
-        <WorkspaceShell>{children}</WorkspaceShell>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <WorkspaceShell>{children}</WorkspaceShell>
+        </ThemeProvider>
       </body>
     </html>
   );

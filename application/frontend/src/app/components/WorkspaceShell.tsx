@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
 import {
   createContext,
   useCallback,
@@ -11,29 +13,46 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Banner,
-  Button,
-  Cursor,
-  Drawer as MakoDrawer,
-  DrawerContent,
-  DrawerTitle,
+  Box,
+  Building2,
+  ExternalLink,
+  KeyRound,
+  LogOut,
+  Menu,
+  Moon,
+  RefreshCw,
+  Sun,
+} from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Input,
-  Separator,
-  Skeleton,
-  SoundProvider,
-  Toaster,
-  Window,
-  createToaster,
-} from "@bruceblay/materia-ui";
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Toaster } from "@/components/ui/sonner";
 import WorkspaceAvatar from "./WorkspaceAvatar";
 import Icon, { type IconName } from "./Icon";
 import Drawer from "./Drawer";
@@ -50,62 +69,11 @@ export interface Connection {
   access: string;
 }
 
-export type MakoTheme =
-  | "classic"
-  | "mako"
-  | "crimson"
-  | "amethyst"
-  | "midnight"
-  | "gold";
-
-export const MAKO_THEMES: {
-  id: MakoTheme;
-  label: string;
-  corners: readonly [string, string, string, string];
-}[] = [
-  {
-    id: "classic",
-    label: "Classic Blue",
-    corners: ["#0000b0", "#000080", "#000050", "#000020"],
-  },
-  {
-    id: "mako",
-    label: "Mako Green",
-    corners: ["#007458", "#005442", "#003428", "#001812"],
-  },
-  {
-    id: "crimson",
-    label: "Crimson",
-    corners: ["#941628", "#6e1020", "#440814", "#20040a"],
-  },
-  {
-    id: "amethyst",
-    label: "Amethyst",
-    corners: ["#5c1c94", "#421270", "#280a48", "#120424"],
-  },
-  {
-    id: "midnight",
-    label: "Midnight",
-    corners: ["#242636", "#181a26", "#10121c", "#06070c"],
-  },
-  {
-    id: "gold",
-    label: "Gold Saucer",
-    corners: ["#8a6410", "#684a0c", "#402c06", "#1e1402"],
-  },
-];
-
-const toaster = createToaster();
-
 interface WorkspaceContext {
   connection: Connection;
   revision: number;
   refresh: () => void;
   request: (path: string, init?: RequestInit) => Promise<Response>;
-  makoTheme: MakoTheme;
-  setMakoTheme: (theme: MakoTheme) => void;
-  soundEnabled: boolean;
-  setSoundEnabled: (enabled: boolean) => void;
   notify: (title: string, description?: string) => void;
 }
 
@@ -138,12 +106,9 @@ const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
-function isMakoTheme(value: string | null): value is MakoTheme {
-  return MAKO_THEMES.some((t) => t.id === value);
-}
-
 export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { resolvedTheme, setTheme } = useTheme();
   const [connections, setConnections] = useState<Connection[]>([]);
   const [selected, setSelected] = useState("");
   const [initialized, setInitialized] = useState(false);
@@ -156,8 +121,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const [copied, setCopied] = useState(false);
   const [panel, setPanel] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [makoTheme, setMakoThemeState] = useState<MakoTheme>("classic");
-  const [soundEnabled, setSoundEnabledState] = useState(true);
   const [revision, setRevision] = useState(0);
   const [health, setHealth] = useState("Connecting");
   const [rename, setRename] = useState("");
@@ -177,7 +140,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
   const notify = useCallback((title: string, description?: string) => {
-    toaster(title, description ? { description } : undefined);
+    toast(title, description ? { description } : undefined);
   }, []);
 
   const loadConnections = useCallback(async () => {
@@ -201,50 +164,17 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const applyMakoTheme = useCallback((value: MakoTheme) => {
-    setMakoThemeState(value);
-    try {
-      localStorage.setItem("rmm-mako-theme", value);
-    } catch {
-      // ignore storage errors
-    }
-    if (value === "classic") {
-      delete document.documentElement.dataset.makoTheme;
-    } else {
-      document.documentElement.dataset.makoTheme = value;
-    }
-  }, []);
-
-  const setSoundEnabled = useCallback((enabled: boolean) => {
-    setSoundEnabledState(enabled);
-    try {
-      localStorage.setItem("rmm-sound", enabled ? "on" : "off");
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
   useEffect(() => {
     localStorage.removeItem("rmm-accounts");
     localStorage.removeItem("rmm-active-account");
     localStorage.removeItem("rmm-sidebar");
+    localStorage.removeItem("rmm-mako-theme");
+    localStorage.removeItem("rmm-sound");
     const timer = setTimeout(() => {
-      try {
-        const storedTheme = localStorage.getItem("rmm-mako-theme");
-        if (isMakoTheme(storedTheme)) {
-          applyMakoTheme(storedTheme);
-        }
-        const storedSound = localStorage.getItem("rmm-sound");
-        if (storedSound === "off") {
-          setSoundEnabledState(false);
-        }
-      } catch {
-        // ignore storage errors
-      }
       void loadConnections();
     }, 0);
     return () => clearTimeout(timer);
-  }, [applyMakoTheme, loadConnections]);
+  }, [loadConnections]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -383,61 +313,31 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     }
   }
 
-  function cycleTheme() {
-    const idx = MAKO_THEMES.findIndex((t) => t.id === makoTheme);
-    const next = MAKO_THEMES[(idx + 1) % MAKO_THEMES.length];
-    applyMakoTheme(next.id);
-    notify("Window Color", next.label);
+  function toggleTheme() {
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
   }
 
-  const currentThemeLabel =
-    MAKO_THEMES.find((t) => t.id === makoTheme)?.label ?? "Classic Blue";
-
-  const navLinks = navigation.map((item) => {
-    const active = pathname === item.href;
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        aria-current={active ? "page" : undefined}
-      >
-        {active && <Cursor />}
-        {item.label}
-      </Link>
-    );
-  });
-
-  const mobileLinks = navigation.map((item) => (
-    <Link
-      key={item.href}
-      href={item.href}
-      onClick={() => setMobileNavOpen(false)}
-      aria-current={pathname === item.href ? "page" : undefined}
-    >
-      <Icon name={item.icon} size={18} />
-      <span>{item.label}</span>
-    </Link>
-  ));
-
   const connectForm = (
-    <form onSubmit={connect} className="form-stack">
-      <p className="muted">
+    <form onSubmit={connect} className="space-y-4">
+      <p className="text-sm text-muted-foreground">
         Connect with a workspace API key. This is a workspace connection, not a
         personal user account.
       </p>
-      <label className="field">
-        <span>Connection name</span>
+      <div className="space-y-2">
+        <Label htmlFor="connect-name">Connection name</Label>
         <Input
+          id="connect-name"
           name="name"
           required
           maxLength={80}
           placeholder="Production"
           autoComplete="organization"
         />
-      </label>
-      <label className="field">
-        <span>Workspace API key</span>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="connect-key">Workspace API key</Label>
         <Input
+          id="connect-key"
           name="key"
           type="password"
           required
@@ -445,8 +345,8 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           placeholder="rmm_…"
           spellCheck={false}
         />
-      </label>
-      <p className="help">
+      </div>
+      <p className="text-xs text-muted-foreground">
         The key is verified by the server. Your browser receives an HttpOnly
         session cookie; the secret is not saved in browser storage.
       </p>
@@ -455,67 +355,73 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <Button type="submit" disabled={connecting}>
+      <Button type="submit" className="w-full" disabled={connecting}>
         {connecting ? "Connecting…" : "Connect workspace"}
       </Button>
     </form>
   );
 
   const bootstrapForm = (
-    <form onSubmit={bootstrapWorkspace} className="form-stack">
-      <p className="muted">
+    <form onSubmit={bootstrapWorkspace} className="space-y-4 pt-3">
+      <p className="text-sm text-muted-foreground">
         No key yet? Create a workspace and generate its first API key. Save the
         key before closing.
       </p>
-      <label className="field">
-        <span>Workspace name</span>
+      <div className="space-y-2">
+        <Label htmlFor="bootstrap-workspace">Workspace name</Label>
         <Input
+          id="bootstrap-workspace"
           name="workspace_name"
           required
           maxLength={128}
           placeholder="My Workspace"
           autoComplete="organization"
         />
-      </label>
-      <label className="field">
-        <span>Connection name</span>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="bootstrap-connection">Connection name</Label>
         <Input
+          id="bootstrap-connection"
           name="connection_name"
           required
           maxLength={80}
           placeholder="This browser"
         />
-      </label>
-      <p className="help">
+      </div>
+      <p className="text-xs text-muted-foreground">
         Format: workspace name (1–128 chars), connection name (1–80 chars). The
-        generated key starts with <code>rmm_</code> and is shown once.
+        generated key starts with <code className="font-mono">rmm_</code> and is
+        shown once.
       </p>
       {bootstrapError && (
         <Alert variant="destructive">
           <AlertDescription>{bootstrapError}</AlertDescription>
         </Alert>
       )}
-      <Button type="submit" disabled={bootstrapping}>
+      <Button type="submit" className="w-full" disabled={bootstrapping}>
         {bootstrapping ? "Creating key…" : "Create workspace and API key"}
       </Button>
     </form>
   );
 
   const keyReveal = (
-    <div className="form-stack">
-      <Banner>
-        Workspace created. Save this API key now — it is shown only once.
-      </Banner>
-      <label className="field">
-        <span>New API key</span>
+    <div className="space-y-4">
+      <Alert>
+        <AlertDescription>
+          Workspace created. Save this API key now — it is shown only once.
+        </AlertDescription>
+      </Alert>
+      <div className="space-y-2">
+        <Label htmlFor="created-api-key">New API key</Label>
         <Input
+          id="created-api-key"
           readOnly
           value={createdKey}
-          className="mono"
+          className="font-mono text-xs"
           onFocus={(event) => event.currentTarget.select()}
         />
-      </label>
-      <div className="composer-actions">
+      </div>
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           onClick={async () => {
@@ -531,7 +437,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           onClick={() => {
             setSelected(pendingConnection);
             setCreatedKey("");
@@ -542,7 +448,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           I saved the key
         </Button>
       </div>
-      <p className="help">
+      <p className="text-xs text-muted-foreground">
         Use this key to connect from another browser or service. You can create
         more keys from the API keys page.
       </p>
@@ -550,119 +456,144 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <SoundProvider enabled={soundEnabled} onEnabledChange={setSoundEnabled}>
-      <div className="app-shell">
-        <header className="app-header mako-window mako-window--compact">
-          <Link href="/" className="brand" aria-label="RouteMyModel home">
-            <span className="brand-mark">
-              <Icon name="models" size={20} />
-            </span>
-            <span className="brand-word">RouteMyModel</span>
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-semibold tracking-tight"
+            aria-label="RouteMyModel home"
+          >
+            <Box className="size-5 text-primary" />
+            <span>RouteMyModel</span>
           </Link>
 
           {initialized && connection && (
-            <nav className="main-nav" aria-label="Main navigation">
-              {navLinks}
+            <nav
+              className="hidden lg:flex items-center gap-1 mx-auto"
+              aria-label="Main navigation"
+            >
+              {navigation.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={buttonVariants({
+                      variant: active ? "secondary" : "ghost",
+                      size: "sm",
+                    })}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
           )}
 
-          <div className="header-right">
+          <div className="ml-auto flex items-center gap-2">
             {initialized && connection && (
               <Badge
                 variant={
                   health === "Cluster ready"
-                    ? "cyan"
+                    ? "secondary"
                     : health === "Degraded"
-                      ? "yellow"
+                      ? "outline"
                       : "destructive"
                 }
-                className="health-badge hide-medium"
+                className="hidden md:inline-flex gap-1.5 font-normal"
               >
+                <span
+                  className={`size-1.5 rounded-full ${
+                    health === "Cluster ready"
+                      ? "bg-emerald-500"
+                      : health === "Degraded"
+                        ? "bg-amber-500"
+                        : "bg-destructive"
+                  }`}
+                />
                 {health}
               </Badge>
             )}
+
             {initialized && connection && (
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="icon-button"
+                size="icon-sm"
                 onClick={refresh}
                 aria-label="Refresh workspace"
                 title="Refresh workspace"
               >
-                <Icon name="refresh" />
+                <RefreshCw className="size-4" />
               </Button>
             )}
+
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="icon-button"
-              title={`Window Color: ${currentThemeLabel}. Click to cycle.`}
-              aria-label={`Window Color: ${currentThemeLabel}. Click to switch theme.`}
-              onClick={cycleTheme}
+              size="icon-sm"
+              onClick={toggleTheme}
+              aria-label="Toggle color theme"
+              title="Toggle color theme"
             >
-              <Icon name="theme" />
+              <Sun className="size-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+              <Moon className="absolute size-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
             </Button>
 
             {initialized && connection && (
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  className="avatar-btn mako-button--ghost"
                   aria-label="Account menu"
+                  className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <WorkspaceAvatar
                     workspaceId={connection.workspace_id}
                     workspaceName={connection.workspace_name}
                   />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuLabel>
-                    <div>{connection.workspace_name}</div>
-                    <div className="help mono">{connection.workspace_id}</div>
-                  </DropdownMenuLabel>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                      <div className="font-medium truncate">
+                        {connection.workspace_name}
+                      </div>
+                      <div className="text-xs font-mono text-muted-foreground truncate">
+                        {connection.workspace_id}
+                      </div>
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem value="keys">
-                    <Link
-                      href="/keys"
-                      style={{
-                        textDecoration: "none",
-                        display: "block",
-                        width: "100%",
-                      }}
-                    >
-                      Manage API keys
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem value="docs">
-                    <a
-                      href={`${API_BASE}/docs`}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        textDecoration: "none",
-                        display: "block",
-                        width: "100%",
-                      }}
-                    >
-                      API documentation
-                    </a>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem value="theme" onSelect={cycleTheme}>
-                    Theme: {currentThemeLabel}
+                  <DropdownMenuItem
+                    render={<Link href="/keys" className="w-full" />}
+                  >
+                    <KeyRound className="size-4" />
+                    Manage API keys
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    value="access"
-                    onSelect={() => setPanel(true)}
+                    render={
+                      <a
+                        href={`${API_BASE}/docs`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="w-full"
+                      />
+                    }
                   >
+                    <ExternalLink className="size-4" />
+                    API documentation
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setPanel(true)}>
+                    <Building2 className="size-4" />
                     Workspace access
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    value="disconnect"
-                    onSelect={() => void disconnect()}
+                    variant="destructive"
+                    onClick={() => void disconnect()}
                   >
+                    <LogOut className="size-4" />
                     Disconnect
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -672,52 +603,64 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="icon-button mobile-menu"
+              size="icon-sm"
+              className="lg:hidden"
               aria-label="Open navigation"
               onClick={() => setMobileNavOpen(true)}
             >
-              <Icon name="menu" size={20} />
+              <Menu className="size-5" />
             </Button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main className="page-wrap">
-          {!initialized ? (
-            <Skeleton height={220} aria-label="Loading connections" />
-          ) : !connection ? (
-            <Window className="onboarding">
-              <span className="eyebrow">WORKSPACE ACCESS</span>
-              <h1>Connect your workspace</h1>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        {!initialized ? (
+          <div className="space-y-4">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-64 w-full rounded-xl" />
+          </div>
+        ) : !connection ? (
+          <Card className="mx-auto my-8 max-w-lg">
+            <CardHeader>
+              <CardDescription className="uppercase tracking-wider text-xs font-medium">
+                Workspace Access
+              </CardDescription>
+              <CardTitle className="text-2xl">Connect your workspace</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
               {createdKey ? (
                 keyReveal
               ) : (
                 <>
                   {connectForm}
-                  <details className="panel-section">
-                    <summary>Create a new workspace API key</summary>
-                    <div style={{ marginTop: 12 }}>{bootstrapForm}</div>
+                  <Separator />
+                  <details className="group">
+                    <summary className="cursor-pointer text-sm font-medium hover:underline">
+                      Create a new workspace API key
+                    </summary>
+                    {bootstrapForm}
                   </details>
                 </>
               )}
-            </Window>
-          ) : (
-            <Context.Provider
-              value={{
-                connection,
-                revision,
-                refresh,
-                request,
-                makoTheme,
-                setMakoTheme: applyMakoTheme,
-                soundEnabled,
-                setSoundEnabled,
-                notify,
-              }}
-            >
-              <div key={connection.id}>
-                <div className="workspace-line">
-                  <span className="field-label">Workspace</span>
+            </CardContent>
+          </Card>
+        ) : (
+          <Context.Provider
+            value={{
+              connection,
+              revision,
+              refresh,
+              request,
+              notify,
+            }}
+          >
+            <div key={connection.id} className="space-y-6">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Workspace
+                </span>
+                <div className="w-64">
                   <Select
                     label="Workspace connection"
                     value={connection.id}
@@ -728,173 +671,203 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
                     }))}
                   />
                 </div>
-                <div className="route-enter">{children}</div>
               </div>
-            </Context.Provider>
-          )}
-        </main>
-
-        <MakoDrawer
-          open={mobileNavOpen}
-          side="right"
-          onOpenChange={setMobileNavOpen}
-        >
-          <DrawerContent>
-            <div className="drawer-head">
-              <DrawerTitle>RouteMyModel</DrawerTitle>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="icon-button"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Close navigation"
-              >
-                <Icon name="close" />
-              </Button>
+              <div>{children}</div>
             </div>
+          </Context.Provider>
+        )}
+      </main>
+
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <SheetContent side="right" className="w-72 p-6">
+          <SheetHeader className="p-0 pb-4 border-b">
+            <SheetTitle>RouteMyModel</SheetTitle>
+          </SheetHeader>
+          {connection && (
+            <nav className="mt-4 flex flex-col gap-1" aria-label="Mobile navigation">
+              {navigation.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileNavOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={buttonVariants({
+                      variant: active ? "secondary" : "ghost",
+                      className: "justify-start gap-2.5",
+                    })}
+                  >
+                    <Icon name={item.icon} size={16} />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+          <Separator className="my-4" />
+          <div className="flex flex-col gap-3">
             {connection && (
-              <nav className="mobile-nav-list" aria-label="Mobile navigation">
-                {mobileLinks}
-              </nav>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">
+                  Workspace connection
+                </Label>
+                <Select
+                  label="Mobile workspace connection"
+                  value={connection.id}
+                  onChange={(value) => {
+                    setSelected(value);
+                    setMobileNavOpen(false);
+                  }}
+                  options={connections.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                />
+              </div>
             )}
-            <div className="nav-group">
-              {connection && (
-                <div className="form-stack">
-                  <span className="field-label">Workspace connection</span>
-                  <Select
-                    label="Mobile workspace connection"
-                    value={connection.id}
-                    onChange={(value) => {
-                      setSelected(value);
-                      setMobileNavOpen(false);
-                    }}
-                    options={connections.map((item) => ({
-                      value: item.id,
-                      label: item.name,
-                    }))}
-                  />
-                </div>
-              )}
+            <Button
+              type="button"
+              variant="ghost"
+              className="justify-start gap-2.5"
+              onClick={toggleTheme}
+            >
+              <Sun className="size-4 dark:hidden" />
+              <Moon className="hidden size-4 dark:block" />
+              <span>Toggle theme</span>
+            </Button>
+            <a
+              className={buttonVariants({
+                variant: "ghost",
+                className: "justify-start gap-2.5",
+              })}
+              href={`${API_BASE}/docs`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setMobileNavOpen(false)}
+            >
+              <ExternalLink className="size-4" />
+              <span>API documentation</span>
+            </a>
+            <Button
+              type="button"
+              variant="ghost"
+              className="justify-start gap-2.5"
+              onClick={() => {
+                setMobileNavOpen(false);
+                setPanel(true);
+              }}
+            >
+              <Building2 className="size-4" />
+              <span>Workspace access</span>
+            </Button>
+            {connection && (
               <Button
                 type="button"
-                variant="ghost"
-                onClick={cycleTheme}
-                aria-label={`Window Color: ${currentThemeLabel}. Click to switch theme.`}
-              >
-                <Icon name="theme" />
-                Theme: {currentThemeLabel}
-              </Button>
-              <a
-                className="mako-button mako-button--ghost"
-                href={`${API_BASE}/docs`}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <Icon name="arrow" />
-                API documentation
-              </a>
-              <Button
-                type="button"
-                variant="ghost"
+                variant="destructive"
+                className="justify-start gap-2.5"
                 onClick={() => {
                   setMobileNavOpen(false);
-                  setPanel(true);
+                  void disconnect();
                 }}
               >
-                <Icon name="workspace" />
-                Workspace access
+                <LogOut className="size-4" />
+                <span>Disconnect</span>
               </Button>
-              {connection && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={() => {
-                    setMobileNavOpen(false);
-                    void disconnect();
-                  }}
-                >
-                  <Icon name="disconnect" />
-                  Disconnect
-                </Button>
-              )}
-            </div>
-          </DrawerContent>
-        </MakoDrawer>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
-        {panel && (
-          <Drawer
-            title="Workspace access"
-            onClose={() => {
-              setPanel(false);
-              setError("");
-            }}
-          >
+      {panel && (
+        <Drawer
+          title="Workspace access"
+          onClose={() => {
+            setPanel(false);
+            setError("");
+          }}
+        >
+          <div className="space-y-6">
             {connection && (
-              <section className="form-stack">
-                <h2 className="section-title">{connection.workspace_name}</h2>
-                <p className="help mono">{connection.workspace_id}</p>
-                <p className="muted">{connection.access}</p>
+              <div className="space-y-1">
+                <h3 className="font-semibold">{connection.workspace_name}</h3>
+                <p className="text-xs font-mono text-muted-foreground">
+                  {connection.workspace_id}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {connection.access}
+                </p>
                 <Link
-                  className="text-button"
+                  className="inline-block text-sm font-medium text-primary hover:underline pt-1"
                   href="/keys"
                   onClick={() => setPanel(false)}
                 >
                   Manage API keys →
                 </Link>
-              </section>
+              </div>
             )}
             {connection && (
-              <form
-                className="form-stack panel-section"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  try {
-                    await responseData(
-                      await request(`/session/${connection.id}`, {
-                        method: "PATCH",
-                        body: JSON.stringify({ name: rename.trim() }),
-                      }),
-                    );
-                    await loadConnections();
-                    setRename("");
-                    notify("Connection renamed");
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                }}
-              >
-                <label className="field">
-                  <span>Connection name</span>
-                  <Input
-                    value={rename}
-                    onChange={(event) => setRename(event.target.value)}
-                    placeholder={connection.name}
-                    required
-                    maxLength={80}
-                  />
-                </label>
-                <Button type="submit" disabled={!rename.trim()}>
-                  Rename connection
-                </Button>
-              </form>
+              <>
+                <Separator />
+                <form
+                  className="space-y-3"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    try {
+                      await responseData(
+                        await request(`/session/${connection.id}`, {
+                          method: "PATCH",
+                          body: JSON.stringify({ name: rename.trim() }),
+                        }),
+                      );
+                      await loadConnections();
+                      setRename("");
+                      notify("Connection renamed");
+                    } catch (e) {
+                      setError((e as Error).message);
+                    }
+                  }}
+                >
+                  <div className="space-y-2">
+                    <Label htmlFor="rename-connection">Connection name</Label>
+                    <Input
+                      id="rename-connection"
+                      value={rename}
+                      onChange={(event) => setRename(event.target.value)}
+                      placeholder={connection.name}
+                      required
+                      maxLength={80}
+                    />
+                  </div>
+                  <Button type="submit" variant="secondary" disabled={!rename.trim()}>
+                    Rename connection
+                  </Button>
+                </form>
+              </>
             )}
-            <Separator className="panel-section" />
-            <div className="form-stack">
-              <h2 className="section-title">Connect workspace</h2>
+            <Separator />
+            <div className="space-y-3">
+              <h3 className="font-semibold">Connect workspace</h3>
               {connectForm}
             </div>
-            <details className="panel-section">
-              <summary>Create a new workspace API key</summary>
-              <div style={{ marginTop: 12 }}>{bootstrapForm}</div>
+            <Separator />
+            <details>
+              <summary className="cursor-pointer text-sm font-medium hover:underline">
+                Create a new workspace API key
+              </summary>
+              {bootstrapForm}
             </details>
-            {createdKey && <div className="panel-section">{keyReveal}</div>}
-          </Drawer>
-        )}
+            {createdKey && (
+              <>
+                <Separator />
+                {keyReveal}
+              </>
+            )}
+          </div>
+        </Drawer>
+      )}
 
-        <Toaster toaster={toaster} />
-      </div>
-    </SoundProvider>
+      <Toaster />
+    </div>
   );
 }

@@ -1,3 +1,28 @@
+import {
+  ArrowUpRight,
+  BarChart3,
+  Box,
+  Building2,
+  Check,
+  Globe,
+  KeyRound,
+  LayoutGrid,
+  Lock,
+  LogOut,
+  Menu,
+  MoreHorizontal,
+  Palette,
+  PanelLeft,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Terminal,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+
 export type IconName =
   | "settings"
   | "menu"
@@ -22,200 +47,30 @@ export type IconName =
   | "globe"
   | "arrow";
 
-type PixelRect = readonly [x: number, y: number, w: number, h: number];
-
-const PIXELS: Record<IconName, readonly PixelRect[]> = {
-  settings: [
-    [6, 1, 4, 2],
-    [6, 13, 4, 2],
-    [1, 6, 2, 4],
-    [13, 6, 2, 4],
-    [3, 3, 2, 2],
-    [11, 3, 2, 2],
-    [3, 11, 2, 2],
-    [11, 11, 2, 2],
-    [5, 4, 6, 2],
-    [5, 10, 6, 2],
-    [4, 5, 2, 6],
-    [10, 5, 2, 6],
-  ],
-  menu: [
-    [2, 3, 12, 2],
-    [2, 7, 12, 2],
-    [2, 11, 12, 2],
-  ],
-  close: [
-    [3, 3, 2, 2],
-    [11, 3, 2, 2],
-    [5, 5, 2, 2],
-    [9, 5, 2, 2],
-    [7, 7, 2, 2],
-    [5, 9, 2, 2],
-    [9, 9, 2, 2],
-    [3, 11, 2, 2],
-    [11, 11, 2, 2],
-  ],
-  sidebar: [
-    [2, 2, 12, 2],
-    [2, 12, 12, 2],
-    [2, 4, 2, 8],
-    [6, 4, 2, 8],
-    [12, 4, 2, 8],
-  ],
-  disconnect: [
-    [2, 2, 6, 2],
-    [2, 12, 6, 2],
-    [2, 4, 2, 8],
-    [6, 7, 7, 2],
-    [10, 5, 2, 2],
-    [12, 7, 2, 2],
-    [10, 9, 2, 2],
-  ],
-  more: [
-    [2, 7, 2, 2],
-    [7, 7, 2, 2],
-    [12, 7, 2, 2],
-  ],
-  check: [
-    [12, 3, 2, 2],
-    [10, 5, 2, 2],
-    [8, 7, 2, 2],
-    [6, 9, 2, 2],
-    [4, 11, 2, 2],
-    [2, 9, 2, 2],
-  ],
-  overview: [
-    [2, 2, 5, 5],
-    [9, 2, 5, 3],
-    [9, 7, 5, 7],
-    [2, 9, 5, 5],
-  ],
-  models: [
-    [6, 1, 4, 2],
-    [3, 3, 10, 2],
-    [1, 5, 14, 2],
-    [3, 7, 10, 2],
-    [1, 9, 4, 2],
-    [11, 9, 4, 2],
-    [5, 11, 6, 2],
-    [3, 13, 10, 2],
-  ],
-  playground: [
-    [4, 4, 2, 2],
-    [2, 6, 2, 4],
-    [4, 10, 2, 2],
-    [10, 4, 2, 2],
-    [12, 6, 2, 4],
-    [10, 10, 2, 2],
-    [8, 3, 2, 4],
-    [7, 7, 2, 3],
-    [6, 10, 2, 3],
-  ],
-  usage: [
-    [2, 2, 2, 12],
-    [2, 12, 12, 2],
-    [5, 8, 2, 4],
-    [8, 5, 2, 7],
-    [11, 3, 2, 9],
-  ],
-  keys: [
-    [2, 5, 5, 2],
-    [2, 7, 2, 2],
-    [5, 7, 2, 2],
-    [2, 9, 5, 2],
-    [7, 7, 7, 2],
-    [10, 9, 2, 2],
-    [13, 9, 2, 2],
-  ],
-  workspace: [
-    [6, 1, 4, 2],
-    [4, 3, 8, 2],
-    [3, 5, 10, 8],
-    [1, 13, 14, 2],
-    [5, 7, 2, 2],
-    [9, 7, 2, 2],
-  ],
-  theme: [
-    [5, 2, 6, 2],
-    [3, 4, 2, 2],
-    [11, 4, 2, 2],
-    [2, 6, 2, 4],
-    [12, 6, 2, 4],
-    [3, 10, 2, 2],
-    [11, 10, 2, 2],
-    [5, 12, 6, 2],
-    [6, 6, 4, 4],
-  ],
-  plus: [
-    [7, 2, 2, 12],
-    [2, 7, 12, 2],
-  ],
-  search: [
-    [4, 2, 5, 2],
-    [2, 4, 2, 5],
-    [9, 4, 2, 5],
-    [4, 9, 5, 2],
-    [9, 9, 2, 2],
-    [11, 11, 2, 2],
-    [13, 13, 2, 2],
-  ],
-  upload: [
-    [7, 2, 2, 8],
-    [5, 4, 2, 2],
-    [9, 4, 2, 2],
-    [3, 6, 2, 2],
-    [11, 6, 2, 2],
-    [2, 11, 2, 3],
-    [12, 11, 2, 3],
-    [2, 12, 12, 2],
-  ],
-  refresh: [
-    [4, 2, 8, 2],
-    [10, 4, 2, 2],
-    [12, 4, 2, 3],
-    [2, 4, 2, 4],
-    [4, 12, 8, 2],
-    [2, 9, 2, 3],
-    [4, 10, 2, 2],
-    [12, 8, 2, 4],
-  ],
-  trash: [
-    [5, 1, 6, 2],
-    [2, 3, 12, 2],
-    [3, 5, 2, 9],
-    [11, 5, 2, 9],
-    [6, 6, 1, 6],
-    [9, 6, 1, 6],
-    [3, 13, 10, 2],
-  ],
-  lock: [
-    [5, 2, 6, 2],
-    [4, 4, 2, 3],
-    [10, 4, 2, 3],
-    [3, 7, 10, 7],
-    [7, 9, 2, 3],
-  ],
-  globe: [
-    [5, 1, 6, 2],
-    [3, 3, 2, 2],
-    [11, 3, 2, 2],
-    [1, 5, 2, 6],
-    [13, 5, 2, 6],
-    [3, 11, 2, 2],
-    [11, 11, 2, 2],
-    [5, 13, 6, 2],
-    [3, 7, 10, 2],
-    [7, 3, 2, 10],
-  ],
-  arrow: [
-    [5, 3, 8, 2],
-    [11, 3, 2, 8],
-    [9, 5, 2, 2],
-    [7, 7, 2, 2],
-    [5, 9, 2, 2],
-    [3, 11, 2, 2],
-  ],
-};
+const ICONS = {
+  settings: Settings,
+  menu: Menu,
+  close: X,
+  sidebar: PanelLeft,
+  disconnect: LogOut,
+  more: MoreHorizontal,
+  check: Check,
+  overview: LayoutGrid,
+  models: Box,
+  playground: Terminal,
+  usage: BarChart3,
+  keys: KeyRound,
+  workspace: Building2,
+  theme: Palette,
+  plus: Plus,
+  search: Search,
+  upload: Upload,
+  refresh: RefreshCw,
+  trash: Trash2,
+  lock: Lock,
+  globe: Globe,
+  arrow: ArrowUpRight,
+} as const;
 
 export default function Icon({
   name,
@@ -226,23 +81,13 @@ export default function Icon({
   size?: number;
   className?: string;
 }) {
-  const rects = PIXELS[name];
-
+  const Component = ICONS[name];
   return (
-    <svg
+    <Component
       aria-hidden="true"
-      focusable="false"
       width={size}
       height={size}
-      viewBox="0 0 16 16"
-      shapeRendering="crispEdges"
       className={className}
-      fill="currentColor"
-      style={{ filter: "drop-shadow(1.5px 1.5px 0 #000000)", flexShrink: 0 }}
-    >
-      {rects.map(([x, y, w, h], i) => (
-        <rect key={i} x={x} y={y} width={w} height={h} />
-      ))}
-    </svg>
+    />
   );
 }

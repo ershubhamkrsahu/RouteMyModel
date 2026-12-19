@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import {
-  Select as MakoSelect,
+  Select as ShadcnSelect,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@bruceblay/materia-ui";
+} from "@/components/ui/select";
 
 export type Option = { value: string; label: string };
 
@@ -50,7 +50,7 @@ export default function Select({
   return (
     <div className={className}>
       {name ? <input type="hidden" name={name} value={current} /> : null}
-      <MakoSelect
+      <ShadcnSelect
         value={encodeVal(current)}
         disabled={disabled}
         onValueChange={(next) => {
@@ -59,8 +59,10 @@ export default function Select({
           onChange?.(decoded);
         }}
       >
-        <SelectTrigger aria-label={label}>
-          <SelectValue placeholder={selected?.label ?? label} />
+        <SelectTrigger className="w-full" aria-label={label}>
+          <SelectValue placeholder={selected?.label ?? label}>
+            {selected?.label ?? label}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((o) => (
@@ -69,7 +71,7 @@ export default function Select({
             </SelectItem>
           ))}
         </SelectContent>
-      </MakoSelect>
+      </ShadcnSelect>
     </div>
   );
 }

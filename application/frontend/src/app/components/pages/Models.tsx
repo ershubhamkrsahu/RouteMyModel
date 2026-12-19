@@ -3,25 +3,35 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Banner,
-  Button,
-  Card,
-  Input,
+  ArrowUpRight,
+  Box,
+  Check,
+  Globe,
+  LayoutGrid,
+  List,
+  Lock,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
   Popover,
-  PopoverClose,
   PopoverContent,
   PopoverTrigger,
-  Progress,
-  RadioGroup,
-  RadioGroupItem,
-  Separator,
-  Skeleton,
-  Window,
-} from "@bruceblay/materia-ui";
-import Icon from "../Icon";
+} from "@/components/ui/popover";
+import { Progress } from "@/components/ui/progress";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import Select from "../Select";
 import Drawer from "../Drawer";
 import ConfirmDelete from "../ConfirmDelete";
@@ -51,18 +61,12 @@ function statusLabel(status: string) {
   return "Cleanup pending";
 }
 
-function statusVariant(status: string): "cyan" | "yellow" | "destructive" {
-  if (status === "active") return "cyan";
+function statusVariant(
+  status: string,
+): "secondary" | "outline" | "destructive" {
+  if (status === "active") return "secondary";
   if (status === "deleting") return "destructive";
-  return "yellow";
-}
-
-function statusClass(status: string) {
-  return status === "active"
-    ? "active"
-    : status === "deleting"
-      ? "failed"
-      : "pending";
+  return "outline";
 }
 
 export default function Models() {
@@ -76,6 +80,7 @@ export default function Models() {
   const [ownership, setOwnership] = useState("");
   const [sort, setSort] = useState("id");
   const [view, setView] = useState<View>("grid");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [register, setRegister] = useState(false);
   const [regVisibility, setRegVisibility] = useState("private");
   const [deleting, setDeleting] = useState<Model | null>(null);
@@ -218,444 +223,509 @@ export default function Models() {
   }
 
   return (
-    <>
-      <div className="page-head">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="eyebrow">CATALOG</span>
-          <h1>Models</h1>
-          <p>Registered models, runtimes and validated artifacts.</p>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Catalog
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight">Models</h1>
+          <p className="text-sm text-muted-foreground">
+            Registered models, runtimes and validated artifacts.
+          </p>
         </div>
-        <div className="actions">
-          <Button
-            type="button"
-            onClick={() => {
-              setError("");
-              setRegister(true);
-            }}
-          >
-            <Icon name="plus" />
-            Register model
-          </Button>
-        </div>
+        <Button
+          type="button"
+          onClick={() => {
+            setError("");
+            setRegister(true);
+          }}
+        >
+          <Plus className="size-4" />
+          Register model
+        </Button>
       </div>
 
       {(error || models.error) && (
-        <Alert variant="destructive" style={{ marginBottom: 18 }}>
-          <AlertDescription>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
+        <Alert variant="destructive">
+          <AlertDescription className="flex items-center justify-between gap-4">
+            <span>{error || models.error}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={models.reload}
             >
-              <span>{error || models.error}</span>
-              <Button type="button" size="sm" onClick={models.reload}>
-                Retry
-              </Button>
-            </div>
+              Retry
+            </Button>
           </AlertDescription>
         </Alert>
       )}
 
-      <div className="split">
-        <div className="catalog-col">
-          <div className="toolbar">
-            <label className="search-field">
-              <Icon name="search" size={16} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-48">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                className="pl-8"
                 aria-label="Search model identifiers"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search models…"
               />
-            </label>
+            </div>
 
-            <Popover>
-              <PopoverTrigger>
+            <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+              <PopoverTrigger
+                render={<Button type="button" variant="outline" size="sm" />}
+              >
                 Filters {activeFilterCount ? `(${activeFilterCount})` : ""}
               </PopoverTrigger>
-              <PopoverContent>
-                <div className="form-stack">
-                  <div className="field">
-                    <span>Runtime</span>
-                    <Select
-                      label="Filter runtime"
-                      value={runtime}
-                      onChange={setRuntime}
-                      options={[
-                        { value: "", label: "All runtimes" },
-                        { value: "gguf", label: "GGUF" },
-                        { value: "deterministic", label: "Deterministic" },
-                        {
-                          value: "local_openai",
-                          label: "OpenAI compatible",
-                        },
-                      ]}
-                    />
-                  </div>
-                  <div className="field">
-                    <span>Visibility</span>
-                    <Select
-                      label="Filter visibility"
-                      value={visibility}
-                      onChange={setVisibility}
-                      options={[
-                        { value: "", label: "All visibility" },
-                        { value: "private", label: "Private" },
-                        { value: "public", label: "Public" },
-                      ]}
-                    />
-                  </div>
-                  <div className="field">
-                    <span>Ownership</span>
-                    <Select
-                      label="Filter ownership"
-                      value={ownership}
-                      onChange={setOwnership}
-                      options={[
-                        { value: "", label: "All accessible" },
-                        { value: "owned", label: "Owned by workspace" },
-                      ]}
-                    />
-                  </div>
-                  <div className="field">
-                    <span>Status</span>
-                    <Select
-                      label="Filter status"
-                      value={statusFilter}
-                      onChange={setStatusFilter}
-                      options={[
-                        { value: "", label: "All statuses" },
-                        { value: "active", label: "Registered" },
-                        { value: "pending", label: "Cleanup pending" },
-                      ]}
-                    />
-                  </div>
-                  <PopoverClose>Done</PopoverClose>
+              <PopoverContent className="w-72 space-y-3" align="end">
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Runtime
+                  </Label>
+                  <Select
+                    label="Filter runtime"
+                    value={runtime}
+                    onChange={setRuntime}
+                    options={[
+                      { value: "", label: "All runtimes" },
+                      { value: "gguf", label: "GGUF" },
+                      { value: "deterministic", label: "Deterministic" },
+                      { value: "local_openai", label: "OpenAI compatible" },
+                    ]}
+                  />
                 </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Visibility
+                  </Label>
+                  <Select
+                    label="Filter visibility"
+                    value={visibility}
+                    onChange={setVisibility}
+                    options={[
+                      { value: "", label: "All visibility" },
+                      { value: "private", label: "Private" },
+                      { value: "public", label: "Public" },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Ownership
+                  </Label>
+                  <Select
+                    label="Filter ownership"
+                    value={ownership}
+                    onChange={setOwnership}
+                    options={[
+                      { value: "", label: "All accessible" },
+                      { value: "owned", label: "Owned by workspace" },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Status
+                  </Label>
+                  <Select
+                    label="Filter status"
+                    value={statusFilter}
+                    onChange={setStatusFilter}
+                    options={[
+                      { value: "", label: "All statuses" },
+                      { value: "active", label: "Registered" },
+                      { value: "pending", label: "Cleanup pending" },
+                    ]}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => setFilterOpen(false)}
+                >
+                  Done
+                </Button>
               </PopoverContent>
             </Popover>
 
-            <Select
-              label="Sort models"
-              value={sort}
-              onChange={setSort}
-              options={[
-                { value: "id", label: "Identifier A–Z" },
-                { value: "created", label: "Newest first" },
-              ]}
-            />
+            <div className="w-40">
+              <Select
+                label="Sort models"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: "id", label: "Identifier A–Z" },
+                  { value: "created", label: "Newest first" },
+                ]}
+              />
+            </div>
 
-            <div className="view-switch" role="group" aria-label="Catalog view">
+            <div
+              className="inline-flex rounded-lg border p-0.5"
+              role="group"
+              aria-label="Catalog view"
+            >
               <Button
                 type="button"
-                size="sm"
-                variant={view === "grid" ? "window" : "ghost"}
-                className="icon-button"
+                size="icon-sm"
+                variant={view === "grid" ? "secondary" : "ghost"}
                 aria-label="Grid view"
                 aria-pressed={view === "grid"}
                 onClick={() => setView("grid")}
               >
-                <Icon name="overview" size={16} />
+                <LayoutGrid className="size-4" />
               </Button>
               <Button
                 type="button"
-                size="sm"
-                variant={view === "list" ? "window" : "ghost"}
-                className="icon-button"
+                size="icon-sm"
+                variant={view === "list" ? "secondary" : "ghost"}
                 aria-label="List view"
                 aria-pressed={view === "list"}
                 onClick={() => setView("list")}
               >
-                <Icon name="usage" size={16} />
+                <List className="size-4" />
               </Button>
             </div>
           </div>
 
           {(search || activeFilterCount > 0) && (
-            <div className="chips">
+            <div className="flex flex-wrap gap-2">
               {search && (
-                <Badge variant="cyan" className="chip">
+                <Badge variant="secondary" className="gap-1.5 pr-1">
                   “{search}”
                   <button
                     type="button"
                     aria-label="Clear search"
                     onClick={() => setSearch("")}
+                    className="rounded-full p-0.5 hover:bg-muted"
                   >
-                    <Icon name="close" size={12} />
+                    <X className="size-3" />
                   </button>
                 </Badge>
               )}
               {filters
                 .filter((filter) => filter.value)
                 .map((filter) => (
-                  <Badge variant="cyan" className="chip" key={filter.key}>
+                  <Badge
+                    variant="secondary"
+                    key={filter.key}
+                    className="gap-1.5 pr-1"
+                  >
                     {filter.label}
                     <button
                       type="button"
                       aria-label={`Clear ${filter.key} filter`}
                       onClick={() => clearFilter(filter.key)}
+                      className="rounded-full p-0.5 hover:bg-muted"
                     >
-                      <Icon name="close" size={12} />
+                      <X className="size-3" />
                     </button>
                   </Badge>
                 ))}
             </div>
           )}
 
-          <p className="result-count">
+          <p className="text-xs font-mono text-muted-foreground">
             {visible.length} of {models.data.length} accessible models
           </p>
 
           {models.loading ? (
-            <Skeleton height={240} aria-label="Loading models" />
+            <Skeleton className="h-64 w-full rounded-xl" aria-label="Loading models" />
           ) : !visible.length ? (
-            <Window className="empty">
-              <Icon name="models" size={28} />
-              <strong>
-                {models.data.length
-                  ? "No models match these filters."
-                  : models.error
-                    ? "Models could not be loaded."
-                    : "No models registered."}
-              </strong>
-              <p className="muted">
-                {models.data.length
-                  ? "Clear a filter or search term to see more models."
-                  : "Register a model to start routing inference."}
-              </p>
-            </Window>
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+                <Box className="size-8 text-muted-foreground" />
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    {models.data.length
+                      ? "No models match these filters."
+                      : models.error
+                        ? "Models could not be loaded."
+                        : "No models registered."}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {models.data.length
+                      ? "Clear a filter or search term to see more models."
+                      : "Register a model to start routing inference."}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
           ) : view === "grid" ? (
-            <div className="card-grid">
-              {visible.map((model, index) => (
-                <button
-                  type="button"
-                  key={model.id}
-                  className={`mako-window model-card ${selected?.id === model.id ? "selected" : ""}`}
-                  onClick={() => setSelectedId(model.id)}
-                  aria-pressed={selected?.id === model.id}
-                  title={`Inspect ${model.id}`}
-                >
-                  <span className="card-preview">
-                    <ModelArtwork
-                      workspaceId={connection.workspace_id}
-                      modelId={model.id}
-                    />
-                    <span className="card-index">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    {selected?.id === model.id && (
-                      <Badge variant="yellow" className="card-pick">
-                        Selected
-                      </Badge>
-                    )}
-                    <Badge
-                      variant={statusVariant(model.status)}
-                      className="card-status"
-                    >
-                      {statusLabel(model.status)}
-                    </Badge>
-                  </span>
-                  <span className="card-foot">
-                    <span className="truncate">
-                      <span className="name">{model.id}</span>
-                      <span className="meta">
-                        {runtimeLabel(model.provider)} · {date(model.created_at)}
-                      </span>
-                    </span>
-                    <Badge>
-                      <Icon
-                        name={model.is_public ? "globe" : "lock"}
-                        size={12}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {visible.map((model, index) => {
+                const isSelected = selected?.id === model.id;
+                return (
+                  <button
+                    type="button"
+                    key={model.id}
+                    onClick={() => setSelectedId(model.id)}
+                    aria-pressed={isSelected}
+                    title={`Inspect ${model.id}`}
+                    className={`group flex h-64 flex-col overflow-hidden rounded-xl border bg-card text-left transition-all hover:shadow-md ${
+                      isSelected ? "ring-2 ring-primary border-primary" : ""
+                    }`}
+                  >
+                    <div className="relative flex-1 w-full overflow-hidden">
+                      <ModelArtwork
+                        workspaceId={connection.workspace_id}
+                        modelId={model.id}
                       />
-                      {model.is_public ? "Public" : "Private"}
-                    </Badge>
-                  </span>
-                </button>
-              ))}
+                      <span className="absolute top-3 left-3 font-mono text-xs text-muted-foreground">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      {isSelected && (
+                        <Badge className="absolute top-3 right-3">
+                          Selected
+                        </Badge>
+                      )}
+                      <Badge
+                        variant={statusVariant(model.status)}
+                        className="absolute bottom-2.5 left-3"
+                      >
+                        {statusLabel(model.status)}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t bg-card px-4 py-3 w-full">
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-sm">
+                          {model.id}
+                        </div>
+                        <div className="truncate font-mono text-[11px] text-muted-foreground">
+                          {runtimeLabel(model.provider)} ·{" "}
+                          {date(model.created_at)}
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="shrink-0 gap-1">
+                        {model.is_public ? (
+                          <Globe className="size-3" />
+                        ) : (
+                          <Lock className="size-3" />
+                        )}
+                        {model.is_public ? "Public" : "Private"}
+                      </Badge>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           ) : (
-            <div className="list-rows">
-              {visible.map((model) => (
-                <button
-                  type="button"
-                  key={model.id}
-                  className={`mako-window list-row ${selected?.id === model.id ? "selected" : ""}`}
-                  onClick={() => setSelectedId(model.id)}
-                  aria-pressed={selected?.id === model.id}
-                >
-                  <span className="thumb">
+            <div className="space-y-2">
+              {visible.map((model) => {
+                const isSelected = selected?.id === model.id;
+                return (
+                  <button
+                    type="button"
+                    key={model.id}
+                    onClick={() => setSelectedId(model.id)}
+                    aria-pressed={isSelected}
+                    className={`flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:bg-accent/50 ${
+                      isSelected ? "ring-2 ring-primary border-primary" : ""
+                    }`}
+                  >
                     <ModelArtwork
                       workspaceId={connection.workspace_id}
                       modelId={model.id}
                       mini
                     />
-                  </span>
-                  <span className="truncate">
-                    <span className="name">{model.id}</span>
-                    <span className="sub">
-                      Owned by {model.owner_workspace_id}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">
+                        {model.id}
+                      </div>
+                      <div className="truncate font-mono text-xs text-muted-foreground">
+                        Owned by {model.owner_workspace_id}
+                      </div>
+                    </div>
+                    <span className="hidden sm:inline text-xs text-muted-foreground">
+                      {runtimeLabel(model.provider)}
                     </span>
-                  </span>
-                  <span className="runtime muted">
-                    {runtimeLabel(model.provider)}
-                  </span>
-                  <span className="visibility">
-                    <Icon name={model.is_public ? "globe" : "lock"} size={13} />{" "}
-                    {model.is_public ? "Public" : "Private"}
-                  </span>
-                  <span className="created muted">{date(model.created_at)}</span>
-                  <Badge variant={statusVariant(model.status)}>
-                    {statusLabel(model.status)}
-                  </Badge>
-                </button>
-              ))}
+                    <Badge variant="outline" className="hidden sm:inline-flex gap-1">
+                      {model.is_public ? (
+                        <Globe className="size-3" />
+                      ) : (
+                        <Lock className="size-3" />
+                      )}
+                      {model.is_public ? "Public" : "Private"}
+                    </Badge>
+                    <Badge variant={statusVariant(model.status)}>
+                      {statusLabel(model.status)}
+                    </Badge>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
 
-        <Separator orientation="vertical" />
-
-        <aside className="inspector" aria-label="Model inspector">
+        <aside
+          className="lg:sticky lg:top-20 lg:self-start"
+          aria-label="Model inspector"
+        >
           {!selected ? (
-            <Window className="empty">
-              <Icon name="models" size={28} />
-              <strong>No model selected</strong>
-              <p className="muted">
-                Choose a model from the catalog to inspect its details.
-              </p>
-            </Window>
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                <Box className="size-7 text-muted-foreground" />
+                <p className="font-semibold">No model selected</p>
+                <p className="text-sm text-muted-foreground">
+                  Choose a model from the catalog to inspect its details.
+                </p>
+              </CardContent>
+            </Card>
           ) : (
-            <Card className="inspector-fade" key={selected.id}>
-              <div className="inspector-top">
-                <div>
-                  <span className="eyebrow">INSPECTOR</span>
-                  <h2 className="inspector-name">{selected.id}</h2>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void copyId(selected)}
-                  aria-label="Copy model ID"
-                >
-                  <Icon name="check" size={13} />
-                  Copy ID
-                </Button>
-              </div>
-
-              <div className="inspector-actions">
-                <Link
-                  className="mako-button mako-button--sm"
-                  href={`/playground?model=${encodeURIComponent(selected.id)}`}
-                >
-                  Open in Playground
-                  <Icon name="arrow" size={14} />
-                </Link>
-                {owner(selected) && selected.status === "active" && (
+            <Card key={selected.id}>
+              <CardHeader className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      Inspector
+                    </p>
+                    <CardTitle className="mt-1 text-xl break-all">
+                      {selected.id}
+                    </CardTitle>
+                  </div>
                   <Button
                     type="button"
-                    size="sm"
                     variant="ghost"
-                    disabled={busy}
-                    onClick={() =>
-                      void update(selected, { is_public: !selected.is_public })
-                    }
+                    size="sm"
+                    onClick={() => void copyId(selected)}
+                    aria-label="Copy model ID"
                   >
-                    <Icon
-                      name={selected.is_public ? "lock" : "globe"}
-                      size={14}
-                    />
-                    Make {selected.is_public ? "private" : "public"}
+                    <Check className="size-3.5" />
+                    Copy ID
                   </Button>
-                )}
-              </div>
+                </div>
 
-              {selected.status !== "active" && (
-                <Banner style={{ marginTop: 14 }}>
-                  {selected.cleanup_error ??
-                    "This model is unavailable while its artifacts are removed."}
-                </Banner>
-              )}
-
-              <dl className="meta-rows">
-                <div className="meta-row">
-                  <dt>Runtime</dt>
-                  <dd>{runtimeLabel(selected.provider)}</dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Visibility</dt>
-                  <dd>{selected.is_public ? "Public" : "Private"}</dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Status</dt>
-                  <dd>
-                    <span className={`status ${statusClass(selected.status)}`}>
-                      <i />
-                      {statusLabel(selected.status)}
-                    </span>
-                  </dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Owner</dt>
-                  <dd className="mono">{selected.owner_workspace_id}</dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Created</dt>
-                  <dd>{date(selected.created_at)}</dd>
-                </div>
-              </dl>
-
-              {owner(selected) && (
-                <div className="form-stack">
-                  {selected.status === "active" && (
-                    <div className="field">
-                      <span>Runtime</span>
-                      <Select
-                        label="Runtime"
-                        disabled={busy}
-                        value={selected.provider}
-                        onChange={(value) =>
-                          void update(selected, { provider: value })
-                        }
-                        options={[
-                          { value: "gguf", label: "GGUF" },
-                          { value: "deterministic", label: "Deterministic" },
-                          {
-                            value: "local_openai",
-                            label: "OpenAI compatible",
-                          },
-                        ]}
-                      />
-                    </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    className={buttonVariants({ size: "sm" })}
+                    href={`/playground?model=${encodeURIComponent(selected.id)}`}
+                  >
+                    Open in Playground
+                    <ArrowUpRight className="size-3.5" />
+                  </Link>
+                  {owner(selected) && selected.status === "active" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void update(selected, {
+                          is_public: !selected.is_public,
+                        })
+                      }
+                    >
+                      {selected.is_public ? (
+                        <Lock className="size-3.5" />
+                      ) : (
+                        <Globe className="size-3.5" />
+                      )}
+                      Make {selected.is_public ? "private" : "public"}
+                    </Button>
                   )}
-                  <div className="composer-actions">
-                    {selected.status !== "active" && (
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-5">
+                {selected.status !== "active" && (
+                  <Alert>
+                    <AlertDescription>
+                      {selected.cleanup_error ??
+                        "This model is unavailable while its artifacts are removed."}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <dl className="divide-y text-sm">
+                  <div className="flex justify-between gap-3 py-2.5">
+                    <dt className="text-muted-foreground">Runtime</dt>
+                    <dd>{runtimeLabel(selected.provider)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2.5">
+                    <dt className="text-muted-foreground">Visibility</dt>
+                    <dd>{selected.is_public ? "Public" : "Private"}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2.5">
+                    <dt className="text-muted-foreground">Status</dt>
+                    <dd>
+                      <Badge variant={statusVariant(selected.status)}>
+                        {statusLabel(selected.status)}
+                      </Badge>
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2.5">
+                    <dt className="text-muted-foreground">Owner</dt>
+                    <dd className="font-mono text-xs break-all text-right">
+                      {selected.owner_workspace_id}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2.5">
+                    <dt className="text-muted-foreground">Created</dt>
+                    <dd>{date(selected.created_at)}</dd>
+                  </div>
+                </dl>
+
+                {owner(selected) && (
+                  <div className="space-y-3">
+                    {selected.status === "active" && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">
+                          Runtime
+                        </Label>
+                        <Select
+                          label="Runtime"
+                          disabled={busy}
+                          value={selected.provider}
+                          onChange={(value) =>
+                            void update(selected, { provider: value })
+                          }
+                          options={[
+                            { value: "gguf", label: "GGUF" },
+                            { value: "deterministic", label: "Deterministic" },
+                            {
+                              value: "local_openai",
+                              label: "OpenAI compatible",
+                            },
+                          ]}
+                        />
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {selected.status !== "active" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setDeleting(selected)}
+                        >
+                          Retry cleanup
+                        </Button>
+                      )}
                       <Button
                         type="button"
+                        variant="destructive"
                         size="sm"
                         onClick={() => setDeleting(selected)}
                       >
-                        Retry cleanup
+                        Delete model
                       </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setDeleting(selected)}
-                    >
-                      Delete model
-                    </Button>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {selected.status === "active" && (
-                <Artifacts key={selected.id} model={selected} />
-              )}
+                {selected.status === "active" && (
+                  <>
+                    <Separator />
+                    <Artifacts key={selected.id} model={selected} />
+                  </>
+                )}
+              </CardContent>
             </Card>
           )}
         </aside>
@@ -671,13 +741,14 @@ export default function Models() {
           }}
         >
           <form
-            className="form-stack"
+            className="space-y-4"
             onSubmit={registerModel}
             onChange={() => setDirty(true)}
           >
-            <label className="field">
-              <span>Model identifier</span>
+            <div className="space-y-2">
+              <Label htmlFor="register-model-id">Model identifier</Label>
               <Input
+                id="register-model-id"
                 name="id"
                 required
                 pattern="[A-Za-z0-9][A-Za-z0-9._-]*"
@@ -685,13 +756,13 @@ export default function Models() {
                 placeholder="my-model-v1"
                 autoFocus
               />
-              <span className="help">
+              <p className="text-xs text-muted-foreground">
                 Letters, numbers, dots, underscores and hyphens. Start with a
                 letter or number.
-              </span>
-            </label>
-            <div className="field">
-              <span>Runtime</span>
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label>Runtime</Label>
               <Select
                 name="provider"
                 label="Runtime"
@@ -709,8 +780,8 @@ export default function Models() {
                 ]}
               />
             </div>
-            <div className="field">
-              <span>Visibility</span>
+            <div className="space-y-2">
+              <Label>Visibility</Label>
               <RadioGroup
                 value={regVisibility}
                 onValueChange={(val) => {
@@ -718,12 +789,25 @@ export default function Models() {
                   setDirty(true);
                 }}
               >
-                <RadioGroupItem value="private">
-                  Private — only this workspace can use the model
-                </RadioGroupItem>
-                <RadioGroupItem value="public">
-                  Public — other authenticated workspaces can use the model
-                </RadioGroupItem>
+                <label className="flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer">
+                  <RadioGroupItem value="private" className="mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-medium">Private</div>
+                    <div className="text-xs text-muted-foreground">
+                      Only this workspace can use the model.
+                    </div>
+                  </div>
+                </label>
+                <label className="flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer">
+                  <RadioGroupItem value="public" className="mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-medium">Public</div>
+                    <div className="text-xs text-muted-foreground">
+                      Other authenticated workspaces can discover and use the
+                      model.
+                    </div>
+                  </div>
+                </label>
               </RadioGroup>
             </div>
             {error && (
@@ -731,7 +815,7 @@ export default function Models() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" className="w-full" disabled={busy}>
               {busy ? "Registering…" : "Register model"}
             </Button>
           </form>
@@ -766,7 +850,7 @@ export default function Models() {
           </p>
         </ConfirmDelete>
       )}
-    </>
+    </div>
   );
 }
 
@@ -859,30 +943,37 @@ function Artifacts({ model }: { model: Model }) {
   }
 
   return (
-    <section className="artifacts-section">
-      <div className="artifact-head">
-        <span className="field-label">Model artifacts</span>
-        <span className="result-count" style={{ margin: 0 }}>
-          {resource.data.length} ·{" "}
-          {bytes(resource.data.reduce((sum, item) => sum + item.size_bytes, 0))}
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="icon-button"
-          onClick={resource.reload}
-          aria-label="Refresh artifacts"
-          title="Refresh artifacts"
-        >
-          <Icon name="refresh" size={15} />
-        </Button>
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Model artifacts</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono text-muted-foreground">
+            {resource.data.length} ·{" "}
+            {bytes(
+              resource.data.reduce((sum, item) => sum + item.size_bytes, 0),
+            )}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={resource.reload}
+            aria-label="Refresh artifacts"
+            title="Refresh artifacts"
+          >
+            <RefreshCw className="size-3.5" />
+          </Button>
+        </div>
       </div>
 
       {model.provider === "gguf" && owner && (
-        <div className="upload-area">
+        <div className="space-y-2">
           <div
-            className={`dropzone ${dragOver ? "dragover" : ""}`}
+            className={`flex items-center justify-between gap-3 rounded-lg border border-dashed p-3 text-sm transition-colors ${
+              dragOver
+                ? "border-primary bg-accent"
+                : "border-border bg-muted/30"
+            }`}
             onDragEnter={(event) => {
               event.preventDefault();
               setDragOver(true);
@@ -898,22 +989,23 @@ function Artifacts({ model }: { model: Model }) {
               if (progress === null) setFile(event.dataTransfer.files[0] ?? null);
             }}
           >
-            <Icon name="upload" size={20} />
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ display: "block" }}>
+            <Upload className="size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">
                 {file ? middle(file.name) : "Drop a GGUF file"}
-              </strong>
-              <span className="help">
+              </div>
+              <div className="text-xs text-muted-foreground">
                 {file
                   ? `${bytes(file.size)} · ${model.id}`
                   : workspace.data.max_artifact_bytes
                     ? `Up to ${bytes(workspace.data.max_artifact_bytes)}`
                     : "Validation runs after upload"}
-              </span>
-            </span>
+              </div>
+            </div>
             <Button
               type="button"
               size="sm"
+              variant="outline"
               onClick={() => input.current?.click()}
               disabled={progress !== null}
             >
@@ -929,7 +1021,7 @@ function Artifacts({ model }: { model: Model }) {
             />
           </div>
           {file && (
-            <div className="upload-actions">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 size="sm"
@@ -944,14 +1036,11 @@ function Artifacts({ model }: { model: Model }) {
               </Button>
               {progress !== null && (
                 <>
-                  <div style={{ flex: "1 1 140px" }}>
-                    <Progress
-                      value={progress}
-                      max={100}
-                      variant="mp"
-                      aria-label="Upload progress"
-                    />
-                  </div>
+                  <Progress
+                    value={progress}
+                    className="flex-1 min-w-28"
+                    aria-label="Upload progress"
+                  />
                   <Button
                     type="button"
                     size="sm"
@@ -968,33 +1057,40 @@ function Artifacts({ model }: { model: Model }) {
       )}
 
       {message && (
-        <Banner style={{ marginTop: 12 }}>{message}</Banner>
+        <Alert>
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
       )}
       {resource.error && (
-        <Alert variant="destructive" style={{ marginTop: 12 }}>
+        <Alert variant="destructive">
           <AlertDescription>{resource.error}</AlertDescription>
         </Alert>
       )}
 
-      <div className="meta-rows">
+      <div className="divide-y">
         {resource.loading ? (
-          <Skeleton height={80} aria-label="Loading artifacts" />
+          <Skeleton className="h-20 w-full" aria-label="Loading artifacts" />
         ) : resource.data.length ? (
           resource.data.map((artifact) => (
-            <div className="artifact-row" key={artifact.key}>
-              <Icon name="models" size={15} />
-              <span className="truncate">
-                <span className="filename" title={artifact.filename}>
-                  {middle(artifact.filename)}
-                </span>
-                <span className="sub">
-                  {bytes(artifact.size_bytes)} · {date(artifact.last_modified)}
-                </span>
-              </span>
-              <span>
+            <div
+              className="flex items-center justify-between gap-2 py-2.5 text-sm"
+              key={artifact.key}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Box className="size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <div className="truncate font-medium" title={artifact.filename}>
+                    {middle(artifact.filename)}
+                  </div>
+                  <div className="font-mono text-[11px] text-muted-foreground">
+                    {bytes(artifact.size_bytes)} · {date(artifact.last_modified)}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <Badge
                   variant={
-                    artifact.status === "validated" ? "cyan" : "yellow"
+                    artifact.status === "validated" ? "secondary" : "outline"
                   }
                 >
                   {artifact.status === "validated" ? "Verified" : "Pending"}
@@ -1003,19 +1099,18 @@ function Artifacts({ model }: { model: Model }) {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="icon-button"
+                    size="icon-sm"
                     aria-label={`Delete ${artifact.filename}`}
                     onClick={() => setDeleting(artifact)}
                   >
-                    <Icon name="trash" size={14} />
+                    <Trash2 className="size-3.5" />
                   </Button>
                 )}
-              </span>
+              </div>
             </div>
           ))
         ) : (
-          <p className="help">
+          <p className="text-xs text-muted-foreground py-2">
             {model.provider === "gguf"
               ? "No artifacts uploaded. Upload a model file to get started."
               : "This runtime uses no uploaded model files."}
@@ -1039,7 +1134,8 @@ function Artifacts({ model }: { model: Model }) {
           }}
         >
           <p>
-            <code>{deleting.filename}</code> · {bytes(deleting.size_bytes)}
+            <code className="font-mono text-xs">{deleting.filename}</code> ·{" "}
+            {bytes(deleting.size_bytes)}
           </p>
           <p>
             Removing the active GGUF file can make this model unavailable for
@@ -1060,18 +1156,16 @@ function DeletionInventory({ model }: { model: Model }) {
   );
   if (model.status !== "active")
     return (
-      <p className="muted">
-        Cleanup is already pending. Retrying continues the existing job.
-      </p>
+      <p>Cleanup is already pending. Retrying continues the existing job.</p>
     );
   if (resource.error)
     return (
-      <p className="warning">
+      <p className="text-amber-600 dark:text-amber-400">
         Artifact count unavailable. All model-owned files will be included.
       </p>
     );
   return (
-    <p className="muted">
+    <p>
       {resource.loading
         ? "Checking stored artifacts…"
         : `${resource.data.length} artifacts · ${bytes(resource.data.reduce((sum, file) => sum + file.size_bytes, 0))}`}

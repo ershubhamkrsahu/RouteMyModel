@@ -1,27 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Check, MoreHorizontal, Plus, Search } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Button,
-  Input,
-  Separator,
-  Skeleton,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-  Window,
-} from "@bruceblay/materia-ui";
+} from "@/components/ui/table";
 import { responseData, useWorkspace } from "../WorkspaceShell";
 import { type ApiKey, useResource, date } from "../data";
 import Drawer from "../Drawer";
 import ConfirmDelete from "../ConfirmDelete";
-import Icon from "../Icon";
 import Select from "../Select";
 
 export default function Keys() {
@@ -103,9 +103,11 @@ export default function Keys() {
           : "Active";
   }
 
-  function stateVariant(value: string): "cyan" | "yellow" | "destructive" {
-    if (value === "Active") return "cyan";
-    if (value === "Expiring soon") return "yellow";
+  function stateVariant(
+    value: string,
+  ): "secondary" | "outline" | "destructive" {
+    if (value === "Active") return "secondary";
+    if (value === "Expiring soon") return "outline";
     return "destructive";
   }
 
@@ -117,60 +119,61 @@ export default function Keys() {
   ).length;
 
   return (
-    <>
-      <div className="page-head">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="eyebrow">CREDENTIALS</span>
-          <h1>API keys</h1>
-          <p>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Credentials
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight">API keys</h1>
+          <p className="text-sm text-muted-foreground">
             Keys are scoped to this workspace. Secret keys are shown only once.
           </p>
         </div>
-        <div className="actions">
-          <Button type="button" onClick={() => setCreate(true)}>
-            <Icon name="plus" />
-            Create API key
-          </Button>
-        </div>
+        <Button type="button" onClick={() => setCreate(true)}>
+          <Plus className="size-4" />
+          Create API key
+        </Button>
       </div>
 
       {(error || keys.error) && (
-        <Alert variant="destructive" style={{ marginBottom: 18 }}>
+        <Alert variant="destructive">
           <AlertDescription>{error || keys.error}</AlertDescription>
         </Alert>
       )}
 
-      <div className="toolbar">
-        <label className="search-field">
-          <Icon name="search" size={16} />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-52 max-w-sm">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            className="pl-8"
             placeholder="Search keys…"
             aria-label="Search keys"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-        </label>
-        <span className="result-count" style={{ margin: 0 }}>
+        </div>
+        <span className="text-xs font-mono text-muted-foreground">
           {active} active keys
         </span>
       </div>
 
-      <p className="keys-note">
+      <p className="max-w-3xl text-xs text-muted-foreground">
         Every key has workspace-wide access to models, artifacts, inference and
         key management. There are no per-user roles in this build.
       </p>
 
-      <Window flush className="table-wrap">
+      <Card className="overflow-hidden py-0">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead className="hide-small">Identifier</TableHead>
+              <TableHead className="hidden sm:table-cell">Identifier</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="hide-medium">Created</TableHead>
-              <TableHead className="hide-small">Last used</TableHead>
-              <TableHead className="hide-medium">Expires</TableHead>
-              <TableHead>
+              <TableHead className="hidden md:table-cell">Created</TableHead>
+              <TableHead className="hidden sm:table-cell">Last used</TableHead>
+              <TableHead className="hidden md:table-cell">Expires</TableHead>
+              <TableHead className="text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -179,7 +182,10 @@ export default function Keys() {
             {keys.loading ? (
               <TableRow>
                 <TableCell colSpan={7}>
-                  <Skeleton height={160} aria-label="Loading API keys" />
+                  <Skeleton
+                    className="h-36 w-full"
+                    aria-label="Loading API keys"
+                  />
                 </TableCell>
               </TableRow>
             ) : (
@@ -188,36 +194,35 @@ export default function Keys() {
                 return (
                   <TableRow key={key.id}>
                     <TableCell>
-                      <strong>{key.name}</strong>
-                      <span className="cell-detail">
+                      <div className="font-medium">{key.name}</div>
+                      <div className="text-xs text-muted-foreground">
                         Workspace administrator
-                      </span>
+                      </div>
                     </TableCell>
-                    <TableCell className="hide-small masked">
+                    <TableCell className="hidden sm:table-cell font-mono text-xs text-muted-foreground">
                       {key.suffix ? `rmm_••••${key.suffix}` : key.id}
                     </TableCell>
                     <TableCell>
                       <Badge variant={stateVariant(status)}>{status}</Badge>
                     </TableCell>
-                    <TableCell className="hide-medium">
+                    <TableCell className="hidden md:table-cell text-muted-foreground">
                       {date(key.created_at)}
                     </TableCell>
-                    <TableCell className="hide-small">
+                    <TableCell className="hidden sm:table-cell text-muted-foreground">
                       {key.last_used_at ? date(key.last_used_at) : "Never"}
                     </TableCell>
-                    <TableCell className="hide-medium">
+                    <TableCell className="hidden md:table-cell text-muted-foreground">
                       {key.expires_at ? date(key.expires_at) : "No expiration"}
                     </TableCell>
-                    <TableCell className="row-actions">
+                    <TableCell className="text-right">
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        className="icon-button"
+                        size="icon-sm"
                         aria-label={`Manage ${key.name}`}
                         onClick={() => setEdit(key)}
                       >
-                        <Icon name="more" />
+                        <MoreHorizontal className="size-4" />
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -226,34 +231,42 @@ export default function Keys() {
             )}
             {!keys.loading && !visible.length && (
               <TableRow>
-                <TableCell colSpan={7} className="table-empty">
+                <TableCell
+                  colSpan={7}
+                  className="py-8 text-center text-muted-foreground"
+                >
                   No API keys found.
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-      </Window>
+      </Card>
 
       {create && (
         <Drawer title="Create API key" onClose={() => setCreate(false)}>
-          <form className="form-stack" onSubmit={createKey}>
-            <label className="field">
-              <span>Key name</span>
+          <form className="space-y-4" onSubmit={createKey}>
+            <div className="space-y-2">
+              <Label htmlFor="create-key-name">Key name</Label>
               <Input
+                id="create-key-name"
                 name="name"
                 required
                 maxLength={80}
                 autoFocus
                 placeholder="Production inference"
               />
-            </label>
-            <label className="field">
-              <span>Workspace</span>
-              <Input value={connection.workspace_name} readOnly />
-            </label>
-            <div className="field">
-              <span>Expiration</span>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="create-key-workspace">Workspace</Label>
+              <Input
+                id="create-key-workspace"
+                value={connection.workspace_name}
+                readOnly
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Expiration</Label>
               <Select
                 name="days"
                 label="Expiration"
@@ -266,7 +279,7 @@ export default function Keys() {
                 ]}
               />
             </div>
-            <p className="help">
+            <p className="text-xs text-muted-foreground">
               This platform currently enforces workspace-wide access. Every key
               can manage models, artifacts and keys in its workspace.
             </p>
@@ -275,7 +288,7 @@ export default function Keys() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" className="w-full" disabled={busy}>
               {busy ? "Creating…" : "Create API key"}
             </Button>
           </form>
@@ -284,15 +297,18 @@ export default function Keys() {
 
       {secret && (
         <Drawer title="Save your secret key" onClose={() => setSecret("")}>
-          <div className="form-stack">
-            <p className="muted">
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
               This secret cannot be retrieved later. Store it in your
               application’s secret manager.
             </p>
-            <code className="secret-value">{secret}</code>
+            <code className="block rounded-lg border bg-muted p-3 font-mono text-xs break-all">
+              {secret}
+            </code>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
+              className="w-full"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(secret);
@@ -305,10 +321,14 @@ export default function Keys() {
                 }
               }}
             >
-              {copied && <Icon name="check" />}
+              {copied && <Check className="size-4" />}
               {copied ? "Copied" : "Copy secret key"}
             </Button>
-            <Button type="button" onClick={() => setSecret("")}>
+            <Button
+              type="button"
+              className="w-full"
+              onClick={() => setSecret("")}
+            >
               I have saved the key
             </Button>
           </div>
@@ -317,11 +337,13 @@ export default function Keys() {
 
       {edit && (
         <Drawer title="Manage API key" onClose={() => setEdit(null)}>
-          <div className="form-stack">
-            <code className="break-anywhere">{edit.id}</code>
+          <div className="space-y-5">
+            <code className="block font-mono text-xs text-muted-foreground break-all">
+              {edit.id}
+            </code>
             <Separator />
             <form
-              className="form-stack"
+              className="space-y-3"
               onSubmit={async (event) => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
@@ -343,52 +365,60 @@ export default function Keys() {
                 }
               }}
             >
-              <label className="field">
-                <span>Key name</span>
+              <div className="space-y-2">
+                <Label htmlFor="edit-key-name">Key name</Label>
                 <Input
+                  id="edit-key-name"
                   name="name"
                   defaultValue={edit.name}
                   required
                   maxLength={80}
                 />
-              </label>
+              </div>
               <Button type="submit" size="sm" disabled={busy}>
                 Save changes
               </Button>
             </form>
             <Separator />
-            <p className="help">
-              Rotation creates a replacement key. Update your applications
-              before revoking the old key.
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              disabled={
-                busy || state(edit) === "Revoked" || state(edit) === "Expired"
-              }
-              onClick={() => rotate(edit)}
-            >
-              Create replacement key
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={!edit.is_active || edit.id === connection.key_id}
-              onClick={() => {
-                setRevoke(edit);
-                setEdit(null);
-              }}
-            >
-              Revoke key
-            </Button>
-            {edit.id === connection.key_id && (
-              <p className="help">
-                This connection uses this key. Connect with another key before
-                revoking it.
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Rotation creates a replacement key. Update your applications
+                before revoking the old key.
               </p>
-            )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    busy ||
+                    state(edit) === "Revoked" ||
+                    state(edit) === "Expired"
+                  }
+                  onClick={() => rotate(edit)}
+                >
+                  Create replacement key
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={!edit.is_active || edit.id === connection.key_id}
+                  onClick={() => {
+                    setRevoke(edit);
+                    setEdit(null);
+                  }}
+                >
+                  Revoke key
+                </Button>
+              </div>
+              {edit.id === connection.key_id && (
+                <p className="text-xs text-muted-foreground">
+                  This connection uses this key. Connect with another key before
+                  revoking it.
+                </p>
+              )}
+            </div>
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -416,6 +446,6 @@ export default function Keys() {
           </p>
         </ConfirmDelete>
       )}
-    </>
+    </div>
   );
 }

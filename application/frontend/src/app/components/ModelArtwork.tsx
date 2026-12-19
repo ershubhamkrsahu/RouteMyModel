@@ -2,21 +2,14 @@
 
 import { artworkIndex, materialIndex } from "../lib/visual";
 
-const ORB_PALETTES = [
-  { core: "#5ce46c", mid: "#209c44", deep: "#0a481c", highlight: "#d8ffe0" }, // Magic
-  { core: "#38c8e8", mid: "#1c7cb0", deep: "#0a3458", highlight: "#d8f8ff" }, // Support
-  { core: "#f0e442", mid: "#b09c14", deep: "#584804", highlight: "#fffcd0" }, // Command
-  { core: "#b87cff", mid: "#7034b8", deep: "#301060", highlight: "#f0dcff" }, // Independent
-  { core: "#e83838", mid: "#9c1824", deep: "#48060c", highlight: "#ffd8d8" }, // Summon
-  { core: "#6088f4", mid: "#2444dc", deep: "#101c68", highlight: "#dce4ff" }, // Ice/HP
-  { core: "#5cecb0", mid: "#20cc7c", deep: "#0a5434", highlight: "#d8fff0" }, // Mako/MP
-  { core: "#f49838", mid: "#b05810", deep: "#582404", highlight: "#ffe8cc" }, // Fire
+const PALETTES = [
+  { bg: "from-zinc-100 to-zinc-200 dark:from-zinc-900 dark:to-zinc-800", stroke: "stroke-zinc-400 dark:stroke-zinc-600", fill: "fill-zinc-900/10 dark:fill-zinc-100/10" },
+  { bg: "from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-800", stroke: "stroke-slate-400 dark:stroke-slate-600", fill: "fill-slate-900/10 dark:fill-slate-100/10" },
+  { bg: "from-stone-100 to-stone-200 dark:from-stone-900 dark:to-stone-800", stroke: "stroke-stone-400 dark:stroke-stone-600", fill: "fill-stone-900/10 dark:fill-stone-100/10" },
+  { bg: "from-neutral-100 to-neutral-200 dark:from-neutral-900 dark:to-neutral-800", stroke: "stroke-neutral-400 dark:stroke-neutral-600", fill: "fill-neutral-900/10 dark:fill-neutral-100/10" },
 ];
 
-/**
- * Deterministic FF7 Materia-orb catalog artwork.
- * Uses stable workspace/model ID hashes with crisp pixel-art SVGs.
- */
+/** Deterministic minimalist geometric artwork for model cards. */
 export default function ModelArtwork({
   workspaceId,
   modelId,
@@ -32,57 +25,50 @@ export default function ModelArtwork({
 }) {
   const workspace = workspaceId ?? "local";
   const model = modelId ?? seed ?? "fallback";
-  const index = artworkIndex(workspace, model, ORB_PALETTES.length);
-  const material = materialIndex(workspace, model, 4);
-  const palette = ORB_PALETTES[index];
-  const classes = mini
-    ? `mini-art ${className}`.trim()
-    : `artwork ${className}`.trim();
+  const index = artworkIndex(workspace, model, 8);
+  const material = materialIndex(workspace, model, PALETTES.length);
+  const palette = PALETTES[material];
 
   return (
-    <svg
-      className={classes}
-      viewBox="0 0 64 40"
-      shapeRendering="crispEdges"
+    <div
       aria-hidden="true"
-      focusable="false"
+      className={`flex items-center justify-center bg-gradient-to-br ${palette.bg} ${
+        mini ? "size-9 rounded-md border" : "w-full h-full"
+      } ${className}`.trim()}
     >
-      {/* Subtle dark FF7 grid backdrop */}
-      <rect width="64" height="40" fill="#101228" />
-      <rect x="0" y="19" width="64" height="2" fill="#1c2044" />
-      <rect x="31" y="0" width="2" height="40" fill="#1c2044" />
-
-      {/* Linked/Single Materia slot ring */}
-      <rect x="20" y="8" width="24" height="24" fill="#181a38" />
-      <rect x="18" y="12" width="2" height="16" fill="#7e808a" />
-      <rect x="44" y="12" width="2" height="16" fill="#7e808a" />
-      <rect x="24" y="6" width="16" height="2" fill="#eceef2" />
-      <rect x="24" y="32" width="16" height="2" fill="#44466c" />
-      <rect x="20" y="8" width="4" height="4" fill="#989aa8" />
-      <rect x="40" y="8" width="4" height="4" fill="#989aa8" />
-      <rect x="20" y="28" width="4" height="4" fill="#44466c" />
-      <rect x="40" y="28" width="4" height="4" fill="#44466c" />
-
-      {/* Materia Orb */}
-      <rect x="24" y="10" width="16" height="20" fill={palette.deep} />
-      <rect x="22" y="12" width="20" height="16" fill={palette.deep} />
-      <rect x="24" y="11" width="14" height="16" fill={palette.mid} />
-      <rect x="23" y="13" width="16" height="12" fill={palette.mid} />
-      <rect x="25" y="12" width="11" height="11" fill={palette.core} />
-      <rect x="26" y="13" width="4" height="4" fill={palette.highlight} />
-      <rect x="27" y="14" width="2" height="2" fill="#ffffff" />
-
-      {/* Material variation pips (1-4 stars/levels) */}
-      {Array.from({ length: material + 1 }, (_, pip) => (
-        <rect
-          key={pip}
-          x={50}
-          y={10 + pip * 6}
-          width={4}
-          height={4}
-          fill={palette.core}
-        />
-      ))}
-    </svg>
+      <svg
+        viewBox="0 0 120 80"
+        className={`${mini ? "size-6" : "w-28 h-20"} ${palette.stroke} ${palette.fill}`}
+        fill="none"
+        strokeWidth="1.5"
+      >
+        {index % 4 === 0 && (
+          <>
+            <rect x="28" y="16" width="64" height="48" rx="8" />
+            <circle cx="60" cy="40" r="14" />
+          </>
+        )}
+        {index % 4 === 1 && (
+          <>
+            <circle cx="48" cy="40" r="18" />
+            <circle cx="72" cy="40" r="18" />
+          </>
+        )}
+        {index % 4 === 2 && (
+          <>
+            <polygon points="60,12 92,30 60,48 28,30" />
+            <polyline points="28,42 60,60 92,42" />
+            <polyline points="28,52 60,70 92,52" />
+          </>
+        )}
+        {index % 4 === 3 && (
+          <>
+            <rect x="24" y="20" width="32" height="40" rx="6" />
+            <rect x="64" y="20" width="32" height="40" rx="6" />
+            <line x1="56" y1="40" x2="64" y2="40" />
+          </>
+        )}
+      </svg>
+    </div>
   );
 }

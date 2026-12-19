@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  Checkbox,
-} from "@bruceblay/materia-ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import Drawer from "./Drawer";
 
 export default function ConfirmDelete({
@@ -67,8 +65,8 @@ export default function ConfirmDelete({
         if (!busy) onClose();
       }}
     >
-      <div className="form-stack">
-        {children}
+      <div className="flex flex-col gap-4">
+        <div className="text-sm text-muted-foreground space-y-2">{children}</div>
         <Alert variant="destructive">
           <AlertDescription>
             This action permanently deletes the selected data. It cannot be
@@ -82,12 +80,16 @@ export default function ConfirmDelete({
         )}
         {alternative ? (
           <>
-            <Checkbox
-              checked={acknowledged}
-              onCheckedChange={(checked) => setAcknowledged(checked)}
-            >
-              I understand this deletion is permanent.
-            </Checkbox>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="confirm-delete-ack"
+                checked={acknowledged}
+                onCheckedChange={(checked) => setAcknowledged(Boolean(checked))}
+              />
+              <Label htmlFor="confirm-delete-ack" className="text-sm font-normal">
+                I understand this deletion is permanent.
+              </Label>
+            </div>
             <Button
               type="button"
               variant="destructive"
@@ -101,7 +103,7 @@ export default function ConfirmDelete({
           <Button
             type="button"
             variant="destructive"
-            className={`hold-track ${holding ? "holding" : ""}`}
+            className={`relative overflow-hidden ${holding ? "holding" : ""}`}
             disabled={busy}
             onPointerDown={start}
             onPointerUp={cancel}
@@ -117,12 +119,16 @@ export default function ConfirmDelete({
             onBlur={cancel}
           >
             <span className="hold-fill" aria-hidden="true" />
-            <span>{busy ? "Deleting…" : "Hold to delete"}</span>
+            <span className="relative">
+              {busy ? "Deleting…" : "Hold to delete"}
+            </span>
           </Button>
         )}
-        <button
+        <Button
           type="button"
-          className="text-button"
+          variant="link"
+          size="sm"
+          className="self-start px-0"
           onClick={() => {
             cancel();
             setAlternative(!alternative);
@@ -131,8 +137,8 @@ export default function ConfirmDelete({
           {alternative
             ? "Use hold confirmation"
             : "Use accessible click confirmation"}
-        </button>
-        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
       </div>

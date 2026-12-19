@@ -7,13 +7,16 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle,
-  Button,
-  Drawer as MakoDrawer,
-  DrawerContent,
-  DrawerTitle,
-} from "@bruceblay/materia-ui";
-import Icon from "./Icon";
+} from "@/components/ui/alert-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 export default function Drawer({
   title,
@@ -38,43 +41,35 @@ export default function Drawer({
 
   return (
     <>
-      <MakoDrawer
+      <Sheet
         open
-        side="right"
         onOpenChange={(open) => {
           if (!open) requestClose();
         }}
       >
-        <DrawerContent>
-          <div className="drawer-head">
-            <DrawerTitle>{title}</DrawerTitle>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="icon-button"
-              aria-label="Close panel"
-              onClick={requestClose}
-            >
-              <Icon name="close" size={18} />
-            </Button>
-          </div>
-          <div className="sheet-body">{children}</div>
-        </DrawerContent>
-      </MakoDrawer>
+        <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto p-6">
+          <SheetHeader className="p-0 pb-4 border-b">
+            <SheetTitle>{title}</SheetTitle>
+          </SheetHeader>
+          <div className="mt-4">{children}</div>
+        </SheetContent>
+      </Sheet>
 
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <AlertDialogContent>
-          <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-          <AlertDialogDescription>
-            You have unsubmitted changes in this form. Closing now will discard
-            them.
-          </AlertDialogDescription>
-          <div className="sheet-actions">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsubmitted changes in this form. Closing now will
+              discard them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setConfirmDiscard(false)}>
               Keep editing
             </AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               onClick={() => {
                 setConfirmDiscard(false);
                 onClose();
@@ -82,7 +77,7 @@ export default function Drawer({
             >
               Discard
             </AlertDialogAction>
-          </div>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
