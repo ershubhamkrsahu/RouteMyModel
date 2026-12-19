@@ -39,6 +39,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+!application/frontend/src/app/lib/
+!application/frontend/src/app/lib/visual.ts
 lib64/
 parts/
 sdist/
