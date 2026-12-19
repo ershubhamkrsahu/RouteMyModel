@@ -83,6 +83,7 @@ export default function DashboardPage() {
   const [undoModels, setUndoModels] = useState<RegisteredModel[]>([]);
   const [deletingModelId, setDeletingModelId] = useState<string | null>(null);
   const [restoringModelId, setRestoringModelId] = useState<string | null>(null);
+  const [visibilityUpdatingId, setVisibilityUpdatingId] = useState<string | null>(null);
   const undoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const authHeaders = useCallback(
@@ -273,6 +274,27 @@ export default function DashboardPage() {
       setError(err instanceof Error ? err.message : "Failed to restore model");
     } finally {
       setRestoringModelId(null);
+    }
+  };
+
+  const handleToggleModelVisibility = async (model: RegisteredModel) => {
+    setVisibilityUpdatingId(model.id);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/v1/models/${encodeURIComponent(model.id)}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ is_public: !model.is_public }),
+      });
+      if (res.status === 403) {
+        throw new Error(`You can only change visibility for models owned by this workspace (${model.id}).`);
+      }
+      if (!res.ok) throw new Error(`Visibility HTTP ${res.status}: ${await res.text()}`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to change model visibility");
+    } finally {
+      setVisibilityUpdatingId(null);
     }
   };
 
@@ -624,10 +646,17 @@ export default function DashboardPage() {
                         <div className="truncate font-mono text-xs font-medium text-white">{m.id}</div>
                         <div className="mt-1 flex items-center gap-1.5 text-xs">
                           <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-zinc-300">{m.provider}</span>
-                          <span className={`rounded px-1.5 py-0.5 ${m.is_public ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-800/80 text-zinc-400"}`}>
-                            {m.is_public ? "public" : "private"}
-                          </span>
                         </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleModelVisibility(m)}
+                        disabled={visibilityUpdatingId !== null || deletingModelId !== null}
+                        aria-pressed={m.is_public}
+                        aria-label={`${m.is_public ? "Make private" : "Make public"}: ${m.id}`}
+                        className={`shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-xs transition disabled:cursor-wait disabled:opacity-50 ${m.is_public ? "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25" : "bg-zinc-800/80 text-zinc-400 hover:bg-zinc-700"}`}
+                      >
+                        {visibilityUpdatingId === m.id ? "Saving…" : m.is_public ? "public" : "private"}
                       </button>
                       <button
                         type="button"
