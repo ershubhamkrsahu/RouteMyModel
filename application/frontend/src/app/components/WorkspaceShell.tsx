@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
@@ -13,10 +13,24 @@ interface UndoModel {
   apiKey: string;
 }
 
+interface WorkspaceAccount {
+  label: string;
+  apiKey: string;
+  keyId?: string;
+}
+
+const demoAccounts: WorkspaceAccount[] = [
+  { label: "Demo A · ws-alpha", apiKey: "rmm_ws_alpha_key" },
+  { label: "Demo B · ws-beta", apiKey: "rmm_ws_beta_key" },
+];
+
 const WorkspaceKeyContext = createContext<
   {
     apiKey: string;
-    setApiKey: Dispatch<SetStateAction<string>>;
+    selectAccount: (apiKey: string) => void;
+    accounts: WorkspaceAccount[];
+    addAccount: (label: string, apiKey: string, keyId?: string) => void;
+    removeAccount: (apiKey: string) => void;
     workspaceRevision: number;
     addUndoModel: (model: Omit<UndoModel, "apiKey">, apiKey: string) => void;
   } | null
@@ -38,6 +52,7 @@ export function useWorkspaceKey() {
 
 export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const [apiKey, setApiKey] = useState("rmm_ws_alpha_key");
+  const [accounts, setAccounts] = useState(demoAccounts);
   const [workspaceRevision, setWorkspaceRevision] = useState(0);
   const [undoModels, setUndoModels] = useState<UndoModel[]>([]);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -49,6 +64,51 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     const light = localStorage.getItem("rmm-theme") === "light";
     document.documentElement.dataset.theme = light ? "light" : "dark";
   }, []);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("rmm-accounts");
+    const activeKey = localStorage.getItem("rmm-active-account");
+    if (!saved) {
+      if (activeKey === demoAccounts[1].apiKey) setTimeout(() => setApiKey(activeKey), 0);
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        const custom = parsed.filter((item): item is WorkspaceAccount =>
+          item && typeof item.label === "string" && typeof item.apiKey === "string" && item.label.trim() && item.apiKey.trim()
+        );
+        setTimeout(() => {
+          setAccounts([...demoAccounts, ...custom]);
+          if (activeKey && [...demoAccounts, ...custom].some((account) => account.apiKey === activeKey)) setApiKey(activeKey);
+        }, 0);
+      }
+    } catch {
+      localStorage.removeItem("rmm-accounts");
+    }
+  }, []);
+
+  const addAccount = (label: string, key: string, keyId?: string) => {
+    const account = { label: label.trim(), apiKey: key.trim(), keyId };
+    if (!account.label || !account.apiKey) return;
+    const custom = [...accounts.filter((item) => !demoAccounts.some((demo) => demo.apiKey === item.apiKey) && item.apiKey !== account.apiKey), account];
+    localStorage.setItem("rmm-accounts", JSON.stringify(custom));
+    localStorage.setItem("rmm-active-account", account.apiKey);
+    setAccounts([...demoAccounts, ...custom]);
+    setApiKey(account.apiKey);
+  };
+
+  const selectAccount = (key: string) => {
+    setApiKey(key);
+    localStorage.setItem("rmm-active-account", key);
+  };
+
+  const removeAccount = (key: string) => {
+    const custom = accounts.filter((item) => !demoAccounts.some((demo) => demo.apiKey === item.apiKey) && item.apiKey !== key);
+    localStorage.setItem("rmm-accounts", JSON.stringify(custom));
+    setAccounts([...demoAccounts, ...custom]);
+    if (apiKey === key) selectAccount(demoAccounts[0].apiKey);
+  };
 
   const toggleTheme = () => {
     const light = document.documentElement.dataset.theme !== "light";
@@ -93,7 +153,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <WorkspaceKeyContext.Provider value={{ apiKey, setApiKey, workspaceRevision, addUndoModel }}>
+    <WorkspaceKeyContext.Provider value={{ apiKey, selectAccount, accounts, addAccount, removeAccount, workspaceRevision, addUndoModel }}>
       <header className="sticky top-0 z-20 border-b border-zinc-800 bg-[#0d1117]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-3 md:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded text-sm font-semibold text-white">

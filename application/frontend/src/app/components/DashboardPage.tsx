@@ -73,12 +73,12 @@ function middleTruncate(filename: string): string {
 }
 
 export default function DashboardPage({ section }: { section: DashboardSection }) {
-  const { apiKey, setApiKey, workspaceRevision, addUndoModel } = useWorkspaceKey();
+  const { apiKey, selectAccount, accounts, addAccount, removeAccount, workspaceRevision, addUndoModel } = useWorkspaceKey();
   const [models, setModels] = useState<RegisteredModel[]>([]);
   const [usage, setUsage] = useState<UsageLog[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [readyState, setReadyState] = useState<"checking" | "ready" | "degraded">("checking");
-  const [selectedModel, setSelectedModel] = useState("private-echo-v1");
+  const [selectedModel, setSelectedModel] = useState("");
   const [prompt, setPrompt] = useState("hello from RouteMyModel UI");
   const [stream, setStream] = useState(true);
   const [reply, setReply] = useState("");
@@ -135,9 +135,7 @@ export default function DashboardPage({ section }: { section: DashboardSection }
       setError(null);
       setModels(mData);
       setUsage(uData);
-      if (mData.length > 0) {
-        setSelectedModel((prev) => (mData.some((m) => m.id === prev) ? prev : mData[0].id));
-      }
+      setSelectedModel((prev) => mData.some((m) => m.id === prev) ? prev : mData[0]?.id ?? "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load workspace data");
     }
@@ -243,6 +241,7 @@ export default function DashboardPage({ section }: { section: DashboardSection }
       if (!res.ok) throw new Error(`Key HTTP ${res.status}: ${await res.text()}`);
       const data = await res.json();
       setMintedKey(data.api_key);
+      addAccount(`Key · ${data.id}`, data.api_key, data.id);
       await loadApiKeys();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create API key");
@@ -263,6 +262,8 @@ export default function DashboardPage({ section }: { section: DashboardSection }
         throw new Error("This is the API key currently in use. Switch to another key before revoking it.");
       }
       if (!res.ok) throw new Error(`Revoke HTTP ${res.status}: ${await res.text()}`);
+      const account = accounts.find((item) => item.keyId === key.id);
+      if (account) removeAccount(account.apiKey);
       await loadApiKeys();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to revoke API key");
@@ -393,7 +394,7 @@ export default function DashboardPage({ section }: { section: DashboardSection }
   };
 
   const runInference = async () => {
-    if (loading || !prompt.trim()) return;
+    if (loading || !prompt.trim() || !selectedModel) return;
     setError(null);
     setReply("");
     setLoading(true);
@@ -445,8 +446,6 @@ export default function DashboardPage({ section }: { section: DashboardSection }
     await runInference();
   };
 
-  const isAlpha = apiKey.trim() === "rmm_ws_alpha_key";
-  const isBeta = apiKey.trim() === "rmm_ws_beta_key";
   const modelToSwitch = models.find(
     (model) =>
       model.id === selectedModel &&
@@ -488,39 +487,30 @@ export default function DashboardPage({ section }: { section: DashboardSection }
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-[#07090d] p-0.5 border border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setApiKey("rmm_ws_alpha_key")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition ${
-                  isAlpha
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Demo A (ws-alpha)
-              </button>
-              <button
-                type="button"
-                onClick={() => setApiKey("rmm_ws_beta_key")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition ${
-                  isBeta
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                Demo B (ws-beta)
-              </button>
-            </div>
-
-            <input
-              type="text"
+            <label className="sr-only" htmlFor="workspace-account">Workspace account</label>
+            <select
+              id="workspace-account"
               value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="Workspace API Key"
-              aria-label="Workspace API Key"
-              className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3 py-1.5 text-xs font-mono text-zinc-200 w-44 sm:w-52"
-            />
+              onChange={(e) => selectAccount(e.target.value)}
+              className="max-w-52 bg-[#07090d] border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-200"
+            >
+              {accounts.map((account) => <option key={account.apiKey} value={account.apiKey}>{account.label}</option>)}
+            </select>
+            <details className="relative text-xs">
+              <summary className="cursor-pointer list-none rounded-lg border border-zinc-800 px-3 py-1.5 text-zinc-300 hover:bg-zinc-900">Add account</summary>
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                addAccount(String(form.get("accountName") ?? ""), String(form.get("accountKey") ?? ""));
+                event.currentTarget.reset();
+              }} className="absolute right-0 z-30 mt-2 w-72 space-y-2 rounded-lg border border-zinc-700 bg-[#0d1117] p-3 shadow-xl shadow-black/40">
+                <label className="block text-zinc-400">Account name<input name="accountName" required maxLength={40} className="mt-1 w-full rounded border border-zinc-700 bg-[#07090d] px-2 py-1.5 text-zinc-100" placeholder="Production" /></label>
+                <label className="block text-zinc-400">Workspace API key<input name="accountKey" required className="mt-1 w-full rounded border border-zinc-700 bg-[#07090d] px-2 py-1.5 font-mono text-zinc-100" placeholder="rmm_…" autoComplete="off" /></label>
+                <p className="text-zinc-500">Keys are saved in this browser.</p>
+                <button type="submit" className="rounded bg-emerald-700 px-3 py-1.5 font-medium text-white hover:bg-emerald-600">Save account</button>
+                {!accounts.find((account) => account.apiKey === apiKey)?.label.startsWith("Demo ") && <button type="button" onClick={() => removeAccount(apiKey)} className="ml-2 rounded px-2 py-1.5 text-rose-300 hover:bg-rose-950">Remove selected</button>}
+              </form>
+            </details>
             <button
               type="button"
               onClick={() => {
@@ -564,7 +554,7 @@ export default function DashboardPage({ section }: { section: DashboardSection }
               </button>
               <button
                 type="button"
-                onClick={() => setApiKey(mintedKey)}
+                onClick={() => selectAccount(mintedKey)}
                 className="bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 rounded text-white font-medium cursor-pointer"
               >
                 Use Key
@@ -888,13 +878,16 @@ export default function DashboardPage({ section }: { section: DashboardSection }
 
             <form onSubmit={handleRunInference} className="space-y-3">
               <div className="flex flex-wrap gap-3 items-center">
-                <input
-                  type="text"
+                <select
                   value={selectedModel}
                   onChange={(e) => setSelectedModel(e.target.value)}
-                  placeholder="Model ID"
+                  aria-label="Model ID"
+                  required
                   className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3 py-1.5 text-xs flex-1 min-w-44 font-mono text-zinc-100"
-                />
+                >
+                  <option value="" disabled>{models.length ? "Choose a model" : "No models available"}</option>
+                  {models.map((model) => <option key={model.id} value={model.id}>{model.id} · {model.provider}</option>)}
+                </select>
                 <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -924,7 +917,7 @@ export default function DashboardPage({ section }: { section: DashboardSection }
                 <span className="text-xs text-zinc-500">Tip: Ctrl/Cmd + Enter to send</span>
                 <button
                   type="submit"
-                  disabled={loading || !prompt.trim()}
+                  disabled={loading || !prompt.trim() || !selectedModel}
                   className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer"
                 >
                   {loading ? "Streaming…" : "Send prompt"}
