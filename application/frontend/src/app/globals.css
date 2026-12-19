@@ -25,6 +25,22 @@ html { min-height: 100%; }
 body { min-height: 100svh; overflow-x: clip; }
 *, *::before, *::after { box-sizing: border-box; }
 button { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="light"] body { background: #f8fafc; color: #18181b; }
+[data-theme="light"] header,
+[data-theme="light"] [class*="bg-[#07090d]"],
+[data-theme="light"] [class*="bg-[#0d1117]"],
+[data-theme="light"] [class*="bg-zinc-950"],
+[data-theme="light"] [class*="bg-zinc-900"] { background-color: #fff; }
+[data-theme="light"] [class*="bg-zinc-800"] { background-color: #e4e4e7; }
+[data-theme="light"] [class*="border-zinc-8"],
+[data-theme="light"] [class*="border-zinc-7"] { border-color: #d4d4d8; }
+[data-theme="light"] [class*="text-zinc-1"],
+[data-theme="light"] [class*="text-zinc-2"],
+[data-theme="light"] [class*="text-zinc-3"],
+[data-theme="light"] [class*="text-white"] { color: #27272a; }
+[data-theme="light"] [class*="text-zinc-4"],
+[data-theme="light"] [class*="text-zinc-5"],
+[data-theme="light"] [class*="text-zinc-6"] { color: #52525b; }
 .font-mono { font-variant-numeric: slashed-zero; }
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
@@ -55,26 +71,18 @@ blockquote { hanging-punctuation: first; }
   border: 1px solid #52525b;
   border-radius: 9999px;
   background: #27272a;
-  transition: background-color 180ms ease, border-color 180ms ease;
-}
-
-.toggle-switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #d4d4d8;
-  transition: width 120ms ease, transform 200ms cubic-bezier(.2,.8,.2,1.1);
+  background-image: radial-gradient(circle, #d4d4d8 0 6px, transparent 6.5px);
+  background-repeat: no-repeat;
+  background-position: 1px center;
+  background-size: 12px 12px;
+  transition: background-color 180ms ease, background-position 180ms ease, border-color 180ms ease;
 }
 
 .toggle-switch:checked { border-color: #059669; background: #065f46; }
-.toggle-switch:checked::after { transform: translateX(1.25rem); background: #a7f3d0; }
-.toggle-switch:active::after { width: 16px; }
+.toggle-switch:checked { background-image: radial-gradient(circle, #a7f3d0 0 6px, transparent 6.5px); background-position: 21px center; }
+.toggle-switch:active { transform: scaleX(1.08); }
 
 @media (prefers-reduced-motion: reduce) {
   .toast-enter, .skeleton-handoff { animation: none; }
-  .toggle-switch, .toggle-switch::after { transition: none; }
+  .toggle-switch { transition: none; }
 }

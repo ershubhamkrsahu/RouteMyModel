@@ -45,6 +45,17 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const undoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pathname = usePathname();
 
+  useEffect(() => {
+    const light = localStorage.getItem("rmm-theme") === "light";
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+  }, []);
+
+  const toggleTheme = () => {
+    const light = document.documentElement.dataset.theme !== "light";
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    localStorage.setItem("rmm-theme", light ? "light" : "dark");
+  };
+
   const addUndoModel = useCallback((model: Omit<UndoModel, "apiKey">, key: string) => {
     const item = { ...model, apiKey: key };
     const previousTimer = undoTimers.current.get(model.id);
@@ -104,6 +115,9 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
+          <button type="button" onClick={toggleTheme} aria-label="Toggle light and dark theme" className="rounded-md border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900">
+            Theme
+          </button>
         </div>
       </header>
       {children}
