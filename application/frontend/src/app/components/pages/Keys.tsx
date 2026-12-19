@@ -5,6 +5,7 @@ import { type ApiKey, useResource, date } from "../data";
 import Drawer from "../Drawer";
 import ConfirmDelete from "../ConfirmDelete";
 import Icon from "../Icon";
+import Select from "../Select";
 
 export default function Keys() {
   const { request, connection } = useWorkspace();
@@ -212,12 +213,7 @@ export default function Keys() {
             </label>
             <label>
               Expiration
-              <select name="days" defaultValue="30">
-                <option value="7">7 days</option>
-                <option value="30">30 days</option>
-                <option value="90">90 days</option>
-                <option value="0">No expiration</option>
-              </select>
+              <Select name="days" label="Expiration" defaultValue="30" options={[{value:"7",label:"7 days"},{value:"30",label:"30 days"},{value:"90",label:"90 days"},{value:"0",label:"No expiration"}]} />
             </label>
             <p className="help">
               This platform currently enforces workspace-wide access. Every key

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useResource, type Usage as UsageRow, date } from "../data";
+import Select from "../Select";
 export default function Usage() {
   const [now] = useState(Date.now);
   const resource = useResource<UsageRow[]>("/usage", []);
@@ -49,26 +50,8 @@ export default function Usage() {
         </button>
       </div>
       <div className="toolbar">
-        <select
-          aria-label="Filter by model"
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-        >
-          <option value="">All models</option>
-          {[...new Set(resource.data.map((r) => r.model_id))].map((id) => (
-            <option key={id}>{id}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Date range"
-          value={days}
-          onChange={(e) => setDays(e.target.value)}
-        >
-          <option value="all">All recent requests</option>
-          <option value="1">Last 24 hours</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-        </select>
+        <Select label="Filter by model" value={model} onChange={setModel} options={[{value:"",label:"All models"}, ...[...new Set(resource.data.map((r) => r.model_id))].map((id) => ({value:id,label:id}))]} />
+        <Select label="Date range" value={days} onChange={setDays} options={[{value:"all",label:"All recent requests"},{value:"1",label:"Last 24 hours"},{value:"7",label:"Last 7 days"},{value:"30",label:"Last 30 days"}]} />
         <span className="muted">{rows.length} requests</span>
       </div>
       {resource.error && (

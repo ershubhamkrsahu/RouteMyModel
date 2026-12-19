@@ -49,7 +49,6 @@
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="system"],
   :root:not([data-theme]) {
     --background: #0d1114;
     --sidebar: #101519;
@@ -350,18 +349,21 @@ strong {
   font-size: 12px;
   font-weight: 600;
 }
-.workspace-picker label {
+.workspace-select {
   min-width: 0;
   flex: 1;
 }
-.workspace-picker select {
+.workspace-select .select-trigger {
   border: 0;
   padding: 0;
-  width: 100%;
+  min-height: 28px;
   background: transparent;
   font-weight: 500;
+  box-shadow: none;
 }
-.workspace-picker code {
+.workspace-select .select-trigger:hover { background: transparent; border-color: transparent; }
+.workspace-select .select-caret { opacity: 0.6; }
+.workspace-select code {
   display: block;
   color: var(--muted);
   margin-top: 2px;
@@ -408,7 +410,7 @@ nav a[aria-current="page"] {
   width: 100%;
 }
 .sidebar-collapsed .sidebar span:not(.brand-mark):not(.avatar),
-.sidebar-collapsed .workspace-picker label {
+.sidebar-collapsed .workspace-select {
   display: none;
 }
 .sidebar-collapsed .workspace-picker {
@@ -517,6 +519,8 @@ nav a[aria-current="page"] {
   border-radius: 7px;
   color: var(--muted);
   min-width: 160px;
+  min-height: 38px;
+  background: var(--background);
 }
 .search-field input {
   border: 0;
@@ -1034,6 +1038,62 @@ tr.row-collapsing { transition: opacity 200ms var(--ease), transform 200ms var(-
 .float-field > span { position:absolute; left:10px; top:10px; color:var(--muted); font-size:14px; pointer-events:none; transition: all 140ms var(--ease); background: var(--background); padding:0 4px; }
 .float-field input:focus + span, .float-field input:not(:placeholder-shown) + span { top:-8px; font-size:12px; color:var(--primary); }
 /* 9. velocity tilt reserved for draggable only (not used) */
+
+/* Custom select (consistent dialog/menu) */
+.select { position: relative; min-width: 0; }
+.select-trigger {
+  width: 100%;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 10px;
+  background: var(--background);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  font-weight: 400;
+}
+.select-trigger:hover { background: var(--surface); }
+.select-trigger:disabled { background: var(--surface); color: var(--muted); }
+.select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.select-caret { color: var(--muted); transition: transform var(--standard) var(--ease); flex: none; }
+.select.open .select-caret { transform: rotate(180deg); }
+.select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(16,20,24,0.08);
+  z-index: 40;
+  animation: menu-in 140ms var(--ease);
+  transform-origin: top left;
+}
+.select-option {
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.select-option:hover { background: var(--surface); }
+.select-option.selected { background: var(--selected); color: var(--selected-text); font-weight: 500; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.toolbar .select { min-width: 140px; }
+.field-label { font-weight: 500; }
 
 @media (min-width: 1920px) {
   .page-content {

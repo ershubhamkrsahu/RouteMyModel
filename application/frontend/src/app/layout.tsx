@@ -42,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{document.documentElement.dataset.theme=localStorage.getItem('rmm-theme')||'system'}catch{document.documentElement.dataset.theme='system'}`,
+            __html: `try{const t=localStorage.getItem('rmm-theme');document.documentElement.dataset.theme=(t==='dark'||t==='light')?t:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}`,
           }}
         />
         <WorkspaceShell>{children}</WorkspaceShell>

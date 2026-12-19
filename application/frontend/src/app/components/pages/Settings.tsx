@@ -34,7 +34,7 @@ export default function Settings() {
         <section>
           <h2>Appearance</h2>
           <p className="muted">
-            Choose System, Light or Dark in the sidebar theme control. Your
+            Use the theme button in the sidebar to switch between Light and Dark. Your
             preference is stored on this device.
           </p>
         </section>

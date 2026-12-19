@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Icon from "../Icon";
+import Select from "../Select";
 import Drawer from "../Drawer";
 import ConfirmDelete from "../ConfirmDelete";
 import { API_BASE, responseData, useWorkspace } from "../WorkspaceShell";
@@ -152,50 +153,11 @@ export default function Models() {
             placeholder="Search models…"
           />
         </label>
-        <select
-          aria-label="Filter runtime"
-          value={runtime}
-          onChange={(e) => setRuntime(e.target.value)}
-        >
-          <option value="">All runtimes</option>
-          <option value="gguf">GGUF</option>
-          <option value="deterministic">Deterministic</option>
-          <option value="local_openai">OpenAI compatible</option>
-        </select>
-        <select
-          aria-label="Filter visibility"
-          value={visibility}
-          onChange={(e) => setVisibility(e.target.value)}
-        >
-          <option value="">All visibility</option>
-          <option value="private">Private</option>
-          <option value="public">Public</option>
-        </select>
-        <select
-          aria-label="Filter ownership"
-          value={ownership}
-          onChange={(e) => setOwnership(e.target.value)}
-        >
-          <option value="">All accessible</option>
-          <option value="owned">Owned by workspace</option>
-        </select>
-        <select
-          aria-label="Filter status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="">All statuses</option>
-          <option value="active">Registered</option>
-          <option value="pending">Cleanup pending</option>
-        </select>
-        <select
-          aria-label="Sort models"
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          <option value="id">Identifier A–Z</option>
-          <option value="created">Newest first</option>
-        </select>
+        <Select label="Filter runtime" value={runtime} onChange={setRuntime} options={[{value:"",label:"All runtimes"},{value:"gguf",label:"GGUF"},{value:"deterministic",label:"Deterministic"},{value:"local_openai",label:"OpenAI compatible"}]} />
+        <Select label="Filter visibility" value={visibility} onChange={setVisibility} options={[{value:"",label:"All visibility"},{value:"private",label:"Private"},{value:"public",label:"Public"}]} />
+        <Select label="Filter ownership" value={ownership} onChange={setOwnership} options={[{value:"",label:"All accessible"},{value:"owned",label:"Owned by workspace"}]} />
+        <Select label="Filter status" value={statusFilter} onChange={setStatusFilter} options={[{value:"",label:"All statuses"},{value:"active",label:"Registered"},{value:"pending",label:"Cleanup pending"}]} />
+        <Select label="Sort models" value={sort} onChange={setSort} options={[{value:"id",label:"Identifier A–Z"},{value:"created",label:"Newest first"}]} />
       </div>
       <div className="table-wrap">
         <table className="filter-reflow">
@@ -344,15 +306,7 @@ export default function Models() {
             </label>
             <label>
               Runtime
-              <select name="provider" defaultValue="gguf">
-                <option value="gguf">GGUF · local llama.cpp</option>
-                <option value="deterministic">
-                  Deterministic · test runtime
-                </option>
-                <option value="local_openai">
-                  OpenAI compatible · configured server
-                </option>
-              </select>
+              <Select name="provider" label="Runtime" defaultValue="gguf" options={[{value:"gguf",label:"GGUF · local llama.cpp"},{value:"deterministic",label:"Deterministic · test runtime"},{value:"local_openai",label:"OpenAI compatible · configured server"}]} />
             </label>
             <fieldset>
               <legend>Visibility</legend>
@@ -421,17 +375,7 @@ export default function Models() {
               <>
                 <label>
                   Runtime
-                  <select
-                    disabled={busy || details.status !== "active"}
-                    value={details.provider}
-                    onChange={(e) =>
-                      update(details, { provider: e.target.value })
-                    }
-                  >
-                    <option value="gguf">GGUF</option>
-                    <option value="deterministic">Deterministic</option>
-                    <option value="local_openai">OpenAI compatible</option>
-                  </select>
+                  <Select label="Runtime" disabled={busy || details.status !== "active"} value={details.provider} onChange={(v) => update(details, { provider: v })} options={[{value:"gguf",label:"GGUF"},{value:"deterministic",label:"Deterministic"},{value:"local_openai",label:"OpenAI compatible"}]} />
                 </label>
                 <button
                   disabled={busy || details.status !== "active"}

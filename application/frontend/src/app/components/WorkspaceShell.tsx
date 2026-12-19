@@ -13,6 +13,7 @@ import {
 } from "react";
 import Icon, { type IconName } from "./Icon";
 import Drawer from "./Drawer";
+import Select from "./Select";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
@@ -63,9 +64,13 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [bootstrapping, setBootstrapping] = useState(false);
+  const [createdKey, setCreatedKey] = useState("");
+  const [pendingConnection, setPendingConnection] = useState("");
+  const [copied, setCopied] = useState(false);
   const [panel, setPanel] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [theme, setTheme] = useState("system");
+  const [theme, setTheme] = useState("light");
   const [revision, setRevision] = useState(0);
   const [health, setHealth] = useState("Connecting");
   const [compactHeader, setCompactHeader] = useState(false);
@@ -102,7 +107,10 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     localStorage.removeItem("rmm-active-account");
     const timer = setTimeout(() => {
       setCollapsed(localStorage.getItem("rmm-sidebar") === "collapsed");
-      setTheme(localStorage.getItem("rmm-theme") ?? "system");
+      const stored = localStorage.getItem("rmm-theme");
+      const next = stored === "dark" || stored === "light" ? stored : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      setTheme(next);
+      document.documentElement.dataset.theme = next;
       void loadConnections();
     }, 0);
     return () => clearTimeout(timer);
@@ -206,6 +214,41 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       setConnecting(false);
     }
   }
+
+  async function bootstrapWorkspace(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (bootstrapping) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setBootstrapping(true);
+    setError("");
+    try {
+      const result = await responseData<{ id: string; api_key: string }>(
+        await fetch(`${API_BASE}/v1/session/bootstrap`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json", "X-RMM-CSRF": "1" },
+          body: JSON.stringify({
+            connection_name: values.get("connection_name"),
+            workspace_name: values.get("workspace_name"),
+          }),
+        }),
+      );
+      form.reset();
+      setCreatedKey(result.api_key);
+      setCopied(false);
+      setPendingConnection(result.id);
+      await loadConnections();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to create a workspace API key",
+      );
+    } finally {
+      setBootstrapping(false);
+    }
+  }
   async function disconnect() {
     if (!connection) return;
     try {
@@ -223,8 +266,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = value;
   }
   function cycleTheme(event: { clientX: number; clientY: number }) {
-    const order = ["system", "light", "dark"];
-    const next = order[(order.indexOf(theme) + 1) % order.length];
+    const next = theme === "dark" ? "light" : "dark";
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
     if (!reduce && doc.startViewTransition) {
@@ -290,13 +332,38 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         The key is verified by the server. Your browser receives an HttpOnly
         session cookie; the secret is not saved in browser storage.
       </p>
-      {error && (
+      {error && !createdKey && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
       <button className="primary" disabled={connecting}>
         {connecting ? "Connecting…" : "Connect workspace"}
+      </button>
+    </form>
+  );
+
+  const bootstrapForm = (
+    <form onSubmit={bootstrapWorkspace} className="form-stack panel-section">
+      <p className="muted">
+        No key yet? Create a workspace and generate its first API key. Save the key before closing.
+      </p>
+      <label>
+        Workspace name
+        <input name="workspace_name" required maxLength={128} placeholder="My Workspace" autoComplete="organization" />
+      </label>
+      <label>
+        Connection name
+        <input name="connection_name" required maxLength={80} placeholder="This browser" />
+      </label>
+      <p className="help">Format: workspace name (1–128 chars), connection name (1–80 chars). The generated key starts with <code>rmm_</code> and is shown once.</p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <button className="primary" disabled={bootstrapping}>
+        {bootstrapping ? "Creating key…" : "Create workspace and API key"}
       </button>
     </form>
   );
@@ -314,21 +381,19 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           <span className="avatar" aria-hidden="true">
             {connection?.workspace_name.slice(0, 2).toUpperCase() ?? "RM"}
           </span>
-          <label>
-            <span className="sr-only">Workspace connection</span>
-            <select
+          <div className="workspace-select">
+            <span className="sr-only" id="workspace-connection-label">Workspace connection</span>
+            <Select
+              label="Workspace connection"
               value={connection?.id ?? ""}
-              onChange={(e) => setSelected(e.target.value)}
-            >
-              {!connection && <option value="">Connect workspace</option>}
-              {connections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} · {c.workspace_name}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setSelected(v)}
+              options={[
+                ...(!connection ? [{ value: "", label: "Connect workspace" }] : []),
+                ...connections.map((c) => ({ value: c.id, label: `${c.name} · ${c.workspace_name}` })),
+              ]}
+            />
             <code>{connection?.workspace_id ?? "No connection"}</code>
-          </label>
+          </div>
         </div>
         <nav aria-label="Main navigation">{links}</nav>
         <div className="sidebar-footer">
@@ -418,7 +483,30 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
             <section className="onboarding">
               <span className="eyebrow">WORKSPACE ACCESS</span>
               <h1>Connect your workspace</h1>
-              {connectForm}
+              {createdKey ? (
+                <div className="form-stack">
+                  <p className="notice" role="status"><span>Workspace created. Save this API key now — it is shown only once.</span></p>
+                  <label>
+                    New API key
+                    <input readOnly value={createdKey} className="mono" onFocus={(e) => e.currentTarget.select()} />
+                  </label>
+                  <div className="composer-actions">
+                    <button type="button" className="primary" onClick={async () => { try { await navigator.clipboard.writeText(createdKey); setCopied(true); } catch { setCopied(false); } }}>
+                      <span className="mag-label">{copied ? "Copied" : "Copy API key"}</span>
+                    </button>
+                    <button type="button" onClick={() => { setSelected(pendingConnection); setCreatedKey(""); setCopied(false); setPendingConnection(""); }}>I saved the key</button>
+                  </div>
+                  <p className="help">Use this key to connect from another browser or service. You can create more keys from the API keys page.</p>
+                </div>
+              ) : (
+                <>
+                  {connectForm}
+                  <details className="panel-section" style={{marginTop:24}}>
+                    <summary>Create a new workspace API key</summary>
+                    {bootstrapForm}
+                  </details>
+                </>
+              )}
             </section>
           ) : (
             <Context.Provider
@@ -439,23 +527,15 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         </button>
         <div className="brand">RouteMyModel</div>
         <nav>{links}</nav>
-        <label className="form-stack">
-          Workspace
-          <select
-            aria-label="Mobile workspace connection"
+        <div className="form-stack">
+          <span className="field-label">Workspace</span>
+          <Select
+            label="Mobile workspace connection"
             value={connection?.id ?? ""}
-            onChange={(e) => {
-              setSelected(e.target.value);
-              mobileNav.current?.close();
-            }}
-          >
-            {connections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(v) => { setSelected(v); mobileNav.current?.close(); }}
+            options={connections.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        </div>
         <button className="nav-action theme-button" onClick={(e) => cycleTheme(e)} aria-label={`Theme: ${theme}. Click to switch theme.`}>
           <Icon name="theme" />
           <span>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
@@ -521,6 +601,20 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           )}
           <h2>Connect workspace</h2>
           {connectForm}
+          <details className="panel-section" style={{marginTop:24}}>
+            <summary>Create a new workspace API key</summary>
+            {bootstrapForm}
+          </details>
+          {createdKey && (
+            <div className="form-stack panel-section">
+              <p className="notice" role="status"><span>New API key created. Save it now — shown only once.</span></p>
+              <code className="secret-value">{createdKey}</code>
+              <div className="composer-actions">
+                <button type="button" className="primary" onClick={async () => { try { await navigator.clipboard.writeText(createdKey); setCopied(true);} catch {} }}>{copied ? "Copied" : "Copy API key"}</button>
+                <button type="button" onClick={() => { setSelected(pendingConnection || selected); setCreatedKey(""); setCopied(false); setPendingConnection(""); }}>I saved the key</button>
+              </div>
+            </div>
+          )}
         </Drawer>
       )}
     </div>

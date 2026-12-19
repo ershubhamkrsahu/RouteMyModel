@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useResource, type Model } from "../data";
 import { responseData, useWorkspace } from "../WorkspaceShell";
 import Icon from "../Icon";
+import Select from "../Select";
 const elapsedNow = () => performance.now();
 interface Turn {
   prompt: string;
@@ -141,21 +142,16 @@ export default function Playground() {
           <div className="toolbar">
             <label className="model-picker">
               Model
-              <select
+              <Select
+                label="Model ID"
                 value={modelId}
-                onChange={(e) => setSelected(e.target.value)}
+                onChange={setSelected}
                 disabled={busy}
-                aria-label="Model ID"
-              >
-                <option value="" disabled>
-                  {models.loading ? "Loading models…" : "Choose a model"}
-                </option>
-                {available.map((m) => (
-                  <option value={m.id} key={m.id}>
-                    {m.id} · {m.provider}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: models.loading ? "Loading models…" : "Choose a model" },
+                  ...available.map((m) => ({ value: m.id, label: `${m.id} · ${m.provider}` })),
+                ]}
+              />
             </label>
             <span className="muted" role="status">
               {status}

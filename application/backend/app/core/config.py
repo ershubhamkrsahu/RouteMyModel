@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     session_secure: bool = True
     session_hours: int = 8
     cleanup_interval_seconds: int = 30
+    allow_bootstrap: bool = False
 
     local_llm_base_url: str = "http://127.0.0.1:11434/v1"
 

@@ -32,6 +32,11 @@ class RenameRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
 
+class BootstrapRequest(BaseModel):
+    connection_name: str = Field(min_length=1, max_length=80)
+    workspace_name: str = Field(min_length=1, max_length=128)
+
+
 @router.post("/session", status_code=201)
 async def connect(
     payload: ConnectRequest, request: Request, response: Response, db: DB
@@ -143,3 +148,46 @@ async def workspace(
         "access": "Workspace administrator",
         "max_artifact_bytes": settings.max_artifact_bytes,
     }
+
+
+@router.post("/session/bootstrap", status_code=201)
+async def bootstrap(payload: BootstrapRequest, request: Request, response: Response, db: DB):
+    check_browser_origin(request)
+    has_keys = await db.scalar(select(ApiKey.id).limit(1))
+    if has_keys and not settings.allow_bootstrap:
+        raise HTTPException(403, "Workspace bootstrap is disabled. Connect with an existing API key.")
+    workspace = Workspace(id=f"ws-{uuid.uuid4().hex[:12]}", name=payload.workspace_name.strip())
+    raw = f"rmm_{secrets.token_urlsafe(24)}"
+    key = ApiKey(
+        id=f"key-{uuid.uuid4().hex}",
+        workspace_id=workspace.id,
+        key_hash=hash_api_key(raw),
+        is_active=True,
+        name="Initial workspace key",
+        suffix=raw[-4:],
+    )
+    token = request.cookies.get("rmm_session") or secrets.token_urlsafe(32)
+    connection = BrowserConnection(
+        id=uuid.uuid4().hex,
+        session_hash=hash_api_key(token),
+        key_id=key.id,
+        name=payload.connection_name.strip(),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=settings.session_hours),
+    )
+    db.add(workspace)
+    await db.flush()
+    db.add(key)
+    await db.flush()
+    db.add(connection)
+    await db.commit()
+    response.set_cookie(
+        "rmm_session",
+        token,
+        httponly=True,
+        secure=settings.session_secure,
+        samesite="strict",
+        max_age=settings.session_hours * 3600,
+        path="/",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"id": connection.id, "api_key": raw, "workspace_id": workspace.id}
