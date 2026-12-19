@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useWorkspaceKey } from "./WorkspaceShell";
+import Icon from "./Icon";
+import type { IconName } from "./Icon";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
 export type DashboardSection = "overview" | "models" | "playground" | "usage" | "keys";
@@ -51,6 +53,14 @@ const sectionDetails: Record<DashboardSection, { title: string; description: str
   playground: { title: "Playground", description: "Send a prompt to a registered model." },
   usage: { title: "Usage", description: "Recent inference requests for this workspace." },
   keys: { title: "API keys", description: "Create, use, and revoke workspace credentials." },
+};
+
+const sectionIcons: Record<DashboardSection, IconName> = {
+  overview: "overview",
+  models: "models",
+  playground: "playground",
+  usage: "usage",
+  keys: "keys",
 };
 
 function formatBytes(bytes: number): string {
@@ -462,9 +472,12 @@ export default function DashboardPage({ section }: { section: DashboardSection }
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Top Control Bar */}
         <header className="rounded-xl border border-zinc-800/90 bg-[#0d1117] px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-lg shadow-black/30">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-lg font-semibold tracking-tight text-white">{sectionDetails[section].title}</h1>
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-300">
+                <Icon name={sectionIcons[section]} size={18} />
+              </span>
+              <h1 className="text-xl font-semibold tracking-tight text-white">{sectionDetails[section].title}</h1>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${
                   readyState === "ready"
@@ -480,24 +493,28 @@ export default function DashboardPage({ section }: { section: DashboardSection }
             </div>
             <p className="mt-1 text-xs text-zinc-400">
               {sectionDetails[section].description} {"· "}
-              <a href={`${API_BASE}/docs`} target="_blank" rel="noreferrer" className="text-emerald-400 underline underline-offset-2 hover:text-emerald-300">
+              <a href={`${API_BASE}/docs`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-400 underline underline-offset-2 hover:text-emerald-300">
                 API docs
+                <Icon name="arrow" size={11} />
               </a>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor="workspace-account">Workspace account</label>
-            <select
+            <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-[#07090d] pl-2.5">
+              <Icon name="workspace" size={15} className="text-emerald-400" />
+              <select
               id="workspace-account"
               value={apiKey}
               onChange={(e) => selectAccount(e.target.value)}
-              className="max-w-52 bg-[#07090d] border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-200"
+              className="max-w-52 bg-transparent py-1.5 pr-2 text-xs text-zinc-200"
             >
               {accounts.map((account) => <option key={account.apiKey} value={account.apiKey}>{account.label}</option>)}
             </select>
+            </div>
             <details className="relative text-xs">
-              <summary className="cursor-pointer list-none rounded-lg border border-zinc-800 px-3 py-1.5 text-zinc-300 hover:bg-zinc-900">Add account</summary>
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900"><Icon name="plus" size={14} />Add account</summary>
               <form onSubmit={(event) => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
@@ -517,9 +534,9 @@ export default function DashboardPage({ section }: { section: DashboardSection }
                 void loadWorkspaceData();
                 if (section === "keys") void loadApiKeys();
               }}
-              className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-medium px-3 py-2 rounded-lg transition cursor-pointer"
             >
-              Load workspace
+              <Icon name="refresh" size={14} /> Refresh
             </button>
           </div>
         </header>
@@ -565,28 +582,28 @@ export default function DashboardPage({ section }: { section: DashboardSection }
 
         {section === "overview" && (
           <>
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5">
-            <div className="text-xs uppercase tracking-wider text-zinc-400">Visible Models</div>
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5 transition-colors hover:border-zinc-700">
+            <div className="flex items-center justify-between text-xs uppercase tracking-wider text-zinc-400"><span>Visible Models</span><Icon name="models" /></div>
             <div className="mt-1 text-2xl font-semibold font-mono text-white">{workspaceLoading ? <span aria-hidden="true" className="block h-7 w-10 animate-pulse rounded bg-zinc-800" /> : <span className="skeleton-handoff">{models.length}</span>}</div>
           </div>
-          <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5">
-            <div className="text-xs uppercase tracking-wider text-zinc-400">Workspace Requests</div>
+          <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5 transition-colors hover:border-zinc-700">
+            <div className="flex items-center justify-between text-xs uppercase tracking-wider text-zinc-400"><span>Workspace Requests</span><Icon name="usage" /></div>
             <div className="mt-1 text-2xl font-semibold font-mono text-white">{workspaceLoading ? <span aria-hidden="true" className="block h-7 w-10 animate-pulse rounded bg-zinc-800" /> : <span className="skeleton-handoff">{usage.length}</span>}</div>
           </div>
-          <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5">
-            <div className="text-xs uppercase tracking-wider text-zinc-400">Avg Inference Latency</div>
+          <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5 transition-colors hover:border-zinc-700">
+            <div className="flex items-center justify-between text-xs uppercase tracking-wider text-zinc-400"><span>Avg Inference Latency</span><Icon name="playground" /></div>
             <div className="mt-1 text-2xl font-semibold font-mono text-emerald-400">{workspaceLoading ? <span aria-hidden="true" className="block h-7 w-20 animate-pulse rounded bg-zinc-800" /> : <span className="skeleton-handoff">{avgLatencyMs} ms</span>}</div>
           </div>
         </section>
         <section className="grid gap-4 md:grid-cols-3">
           {[
-            { href: "/models", title: "Models", detail: `${workspaceLoading ? "Loading model count" : `${models.length} visible`} · register models and manage artifacts` },
-            { href: "/playground", title: "Playground", detail: "Run a completion against a selected model" },
-            { href: "/usage", title: "Usage", detail: `${workspaceLoading ? "Loading request count" : `${usage.length} recent requests`} · inspect status and latency` },
+            { href: "/models", title: "Models", icon: "models" as const, detail: `${workspaceLoading ? "Loading model count" : `${models.length} visible`} · register models and manage artifacts` },
+            { href: "/playground", title: "Playground", icon: "playground" as const, detail: "Run a completion against a selected model" },
+            { href: "/usage", title: "Usage", icon: "usage" as const, detail: `${workspaceLoading ? "Loading request count" : `${usage.length} recent requests`} · inspect status and latency` },
           ].map((item) => (
-            <Link key={item.href} href={item.href} className="rounded-xl border border-zinc-800 bg-[#0d1117] p-4 transition-colors hover:border-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
-              <span className="text-sm font-semibold text-zinc-100">{item.title}</span>
+            <Link key={item.href} href={item.href} className="group rounded-xl border border-zinc-800 bg-[#0d1117] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/30 hover:bg-[#10161c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
+              <span className="flex items-center justify-between text-sm font-semibold text-zinc-100"><span className="flex items-center gap-2"><Icon name={item.icon} size={16} />{item.title}</span><Icon name="arrow" size={14} /></span>
               <span className="mt-2 block text-xs leading-relaxed text-zinc-400">{item.detail}</span>
             </Link>
           ))}
@@ -600,17 +617,20 @@ export default function DashboardPage({ section }: { section: DashboardSection }
           <div className="space-y-6">
             <div className="rounded-xl border border-zinc-800/90 bg-[#0d1117] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
-                  Model Catalog
+                <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-zinc-200">
+                  <Icon name="models" size={16} className="text-emerald-400" /> Model Catalog
                 </h2>
-                <input
-                  type="search"
-                  value={modelSearch}
-                  onChange={(e) => setModelSearch(e.target.value)}
-                  placeholder="Filter by model or provider"
-                  aria-label="Filter models by model ID or provider"
-                  className="w-full sm:w-52 bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600"
-                />
+                <label className="flex w-full items-center gap-2 rounded-lg border border-zinc-800 bg-[#07090d] px-3 text-zinc-500 transition focus-within:border-emerald-500/60 sm:w-60">
+                  <Icon name="search" size={14} />
+                  <input
+                    type="search"
+                    value={modelSearch}
+                    onChange={(e) => setModelSearch(e.target.value)}
+                    placeholder="Filter models"
+                    aria-label="Filter models by model ID or provider"
+                    className="w-full bg-transparent py-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+                  />
+                </label>
               </div>
 
               <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto pr-1 text-sm">
@@ -658,8 +678,9 @@ export default function DashboardPage({ section }: { section: DashboardSection }
                         disabled={visibilityUpdatingId !== null || deletingModelId !== null}
                         aria-pressed={m.is_public}
                         aria-label={`${m.is_public ? "Make private" : "Make public"}: ${m.id}`}
-                        className={`shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-xs transition disabled:cursor-wait disabled:opacity-50 ${m.is_public ? "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25" : "bg-zinc-800/80 text-zinc-400 hover:bg-zinc-700"}`}
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition disabled:cursor-wait disabled:opacity-50 ${m.is_public ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20" : "border-zinc-700/70 bg-zinc-800/70 text-zinc-400 hover:bg-zinc-700"}`}
                       >
+                        <Icon name={m.is_public ? "globe" : "lock"} size={12} />
                         {visibilityUpdatingId === m.id ? "Saving…" : m.is_public ? "public" : "private"}
                       </button>
                       <button
@@ -667,8 +688,9 @@ export default function DashboardPage({ section }: { section: DashboardSection }
                         onClick={() => void handleDeleteModel(m)}
                         disabled={deletingModelId !== null}
                         aria-label={`Delete model ${m.id}`}
-                        className="shrink-0 rounded px-2 py-1 text-xs text-zinc-500 transition hover:text-rose-400 disabled:cursor-wait disabled:opacity-50"
+                        className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs text-zinc-500 transition hover:text-rose-400 disabled:cursor-wait disabled:opacity-50"
                       >
+                        <Icon name="trash" size={13} />
                         Delete
                       </button>
                     </li>
@@ -678,8 +700,8 @@ export default function DashboardPage({ section }: { section: DashboardSection }
 
               {/* Register Model */}
               <form onSubmit={handleRegisterModel} className="pt-4 border-t border-zinc-800/80 space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  Register Model
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  <Icon name="plus" size={14} /> Register Model
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -729,8 +751,8 @@ export default function DashboardPage({ section }: { section: DashboardSection }
               className="rounded-xl border border-zinc-800/90 bg-[#0d1117] p-5 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
-                  Upload Model Artifact
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                  <Icon name="upload" size={14} /> Upload Model Artifact
                 </div>
                 <span className="font-mono text-xs rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 px-2 py-0.5 truncate max-w-44">
                   {selectedModel}
@@ -810,7 +832,8 @@ export default function DashboardPage({ section }: { section: DashboardSection }
 
               <div className="pt-3 border-t border-zinc-800/80 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    <Icon name="models" size={13} />
                     Stored Artifacts ({artifacts.length})
                   </span>
                   <button
@@ -818,7 +841,7 @@ export default function DashboardPage({ section }: { section: DashboardSection }
                     onClick={() => loadArtifacts(selectedModel)}
                     className="text-xs text-emerald-400 hover:text-emerald-300 cursor-pointer"
                   >
-                    Refresh artifacts
+                    <span className="inline-flex items-center gap-1"><Icon name="refresh" size={13} />Refresh</span>
                   </button>
                 </div>
 
@@ -868,8 +891,8 @@ export default function DashboardPage({ section }: { section: DashboardSection }
           {section === "playground" && (
           <div className="rounded-xl border border-zinc-800/90 bg-[#0d1117] p-5 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
-                Inference Playground
+              <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-zinc-200">
+                <Icon name="playground" size={16} className="text-emerald-400" /> Inference Playground
               </h2>
               <span className="text-xs text-zinc-500 font-mono">
                 POST /v1/chat/completions
@@ -1028,15 +1051,16 @@ export default function DashboardPage({ section }: { section: DashboardSection }
           <section className="rounded-xl border border-zinc-800/90 bg-[#0d1117] p-5">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-800 pb-4">
               <div>
-                <h2 className="text-sm font-semibold text-zinc-100">Workspace API keys</h2>
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-100"><Icon name="keys" size={16} className="text-emerald-400" /> Workspace API keys</h2>
                 <p className="mt-1 text-xs text-zinc-400">New key values are shown once. Store them somewhere safe.</p>
               </div>
               <button
                 type="button"
                 onClick={() => void handleMintKey()}
                 disabled={creatingKey}
-                className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-medium text-white transition hover:bg-emerald-600 disabled:opacity-50"
               >
+                <Icon name="plus" size={14} />
                 {creatingKey ? "Creating key…" : "Create API key"}
               </button>
             </div>

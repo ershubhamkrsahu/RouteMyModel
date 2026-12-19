@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import Icon from "./Icon";
+import type { IconName } from "./Icon";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
@@ -36,12 +38,12 @@ const WorkspaceKeyContext = createContext<
   } | null
 >(null);
 
-const navigation = [
-  { href: "/", label: "Overview" },
-  { href: "/models", label: "Models" },
-  { href: "/playground", label: "Playground" },
-  { href: "/usage", label: "Usage" },
-  { href: "/keys", label: "API keys" },
+const navigation: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "Overview", icon: "overview" },
+  { href: "/models", label: "Models", icon: "models" },
+  { href: "/playground", label: "Playground", icon: "playground" },
+  { href: "/usage", label: "Usage", icon: "usage" },
+  { href: "/keys", label: "API keys", icon: "keys" },
 ];
 
 export function useWorkspaceKey() {
@@ -156,27 +158,29 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     <WorkspaceKeyContext.Provider value={{ apiKey, selectAccount, accounts, addAccount, removeAccount, workspaceRevision, addUndoModel }}>
       <header className="sticky top-0 z-20 border-b border-zinc-800 bg-[#0d1117]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-3 md:px-8">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded text-sm font-semibold text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 font-mono text-emerald-300">RM</span>
-            RouteMyModel
+          <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded text-sm font-semibold tracking-tight text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"><Icon name="models" size={18} /></span>
+            <span>RouteMyModel<span className="ml-2 hidden text-xs font-medium uppercase tracking-wider text-zinc-500 lg:inline">Control plane</span></span>
           </Link>
           <nav aria-label="Main navigation" className="flex max-w-full gap-1 overflow-x-auto">
-            {navigation.map(({ href, label }) => {
+            {navigation.map(({ href, label, icon }) => {
               const active = pathname === href;
               return (
                 <Link
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 ${active ? "bg-emerald-500/15 text-emerald-200" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"}`}
+                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 ${active ? "bg-emerald-500/15 text-emerald-200" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"}`}
                 >
+                  <Icon name={icon} size={15} />
                   {label}
                 </Link>
               );
             })}
           </nav>
-          <button type="button" onClick={toggleTheme} aria-label="Toggle light and dark theme" className="rounded-md border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900">
-            Theme
+          <button type="button" onClick={toggleTheme} aria-label="Toggle light and dark theme" className="inline-flex items-center gap-2 rounded-md border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900">
+            <Icon name="theme" size={15} />
+            <span className="hidden sm:inline">Theme</span>
           </button>
         </div>
       </header>
