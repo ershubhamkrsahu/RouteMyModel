@@ -80,6 +80,10 @@ export default function DashboardPage() {
   const [mintedKey, setMintedKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [modelSearch, setModelSearch] = useState("");
+  const [undoModels, setUndoModels] = useState<RegisteredModel[]>([]);
+  const [deletingModelId, setDeletingModelId] = useState<string | null>(null);
+  const [restoringModelId, setRestoringModelId] = useState<string | null>(null);
+  const undoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const authHeaders = useCallback(
     () => ({
@@ -161,6 +165,10 @@ export default function DashboardPage() {
     };
   }, [selectedModel, loadArtifacts]);
 
+  useEffect(() => () => {
+    undoTimers.current.forEach((timer) => clearTimeout(timer));
+  }, []);
+
   const avgLatencyMs = useMemo(() => {
     if (usage.length === 0) return 0;
     const total = usage.reduce((acc, item) => acc + item.latency_ms, 0);
@@ -220,17 +228,51 @@ export default function DashboardPage() {
     }
   };
 
-  const handleDeleteModel = async (modelId: string) => {
+  const handleDeleteModel = async (model: RegisteredModel) => {
+    setDeletingModelId(model.id);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/v1/models/${encodeURIComponent(modelId)}`, {
+      const res = await fetch(`${API_BASE}/v1/models/${encodeURIComponent(model.id)}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${apiKey.trim()}` },
       });
       if (!res.ok) throw new Error(`Delete HTTP ${res.status}: ${await res.text()}`);
+      setModels((current) => current.filter((item) => item.id !== model.id));
+      setSelectedModel((current) => current === model.id ? "" : current);
+      setUndoModels((current) => [...current.filter((item) => item.id !== model.id), model]);
+      const oldTimer = undoTimers.current.get(model.id);
+      if (oldTimer) clearTimeout(oldTimer);
+      undoTimers.current.set(model.id, setTimeout(() => {
+        setUndoModels((current) => current.filter((item) => item.id !== model.id));
+        undoTimers.current.delete(model.id);
+      }, 5000));
       await loadWorkspaceData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete model");
+    } finally {
+      setDeletingModelId(null);
+    }
+  };
+
+  const handleUndoDelete = async (model: RegisteredModel) => {
+    clearTimeout(undoTimers.current.get(model.id));
+    undoTimers.current.delete(model.id);
+    setRestoringModelId(model.id);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/v1/models`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ id: model.id, provider: model.provider, is_public: model.is_public }),
+      });
+      if (!res.ok) throw new Error(`Restore HTTP ${res.status}: ${await res.text()}`);
+      setUndoModels((current) => current.filter((item) => item.id !== model.id));
+      setSelectedModel(model.id);
+      await loadWorkspaceData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to restore model");
+    } finally {
+      setRestoringModelId(null);
     }
   };
 
@@ -439,14 +481,14 @@ export default function DashboardPage() {
               onClick={loadWorkspaceData}
               className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
-              Load
+              Load workspace
             </button>
             <button
               type="button"
               onClick={handleMintKey}
               className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
-              + New Key
+              Create API key
             </button>
           </div>
         </header>
@@ -462,6 +504,29 @@ export default function DashboardPage() {
             >
               Dismiss
             </button>
+          </div>
+        )}
+
+        {undoModels.length > 0 && (
+          <div className="fixed bottom-4 right-4 z-50 flex max-h-[50svh] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto" aria-live="polite">
+            {undoModels.map((model) => (
+              <div
+                key={model.id}
+                role="status"
+                className="toast-enter flex items-center justify-between gap-3 rounded-lg border border-emerald-700/60 bg-emerald-950 px-4 py-3 text-sm text-emerald-100 shadow-lg shadow-emerald-950/40"
+              >
+                <span className="min-w-0 break-all">Deleted model <code>{model.id}</code></span>
+                <button
+                  type="button"
+                  onClick={() => void handleUndoDelete(model)}
+                  disabled={restoringModelId !== null}
+                  aria-label={`Undo deletion of ${model.id}`}
+                  className="shrink-0 rounded px-2 py-1 font-medium text-emerald-200 underline underline-offset-2 hover:text-white disabled:opacity-50"
+                >
+                  {restoringModelId === model.id ? "Restoring…" : "Undo"}
+                </button>
+              </div>
+            ))}
           </div>
         )}
 
@@ -525,7 +590,7 @@ export default function DashboardPage() {
                 />
               </div>
 
-              <ul className="space-y-2 text-sm max-h-60 overflow-y-auto pr-1">
+              <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto pr-1 text-sm">
                 {models.length === 0 && (
                   <li className="text-zinc-500 text-xs py-4 text-center border border-dashed border-zinc-800 rounded-lg">
                     No models visible for this workspace. Register one below.
@@ -538,42 +603,38 @@ export default function DashboardPage() {
                 )}
                 {visibleModels.map((m) => {
                   const isSelected = selectedModel === m.id;
+                  const isDeleting = deletingModelId === m.id;
                   return (
                     <li
                       key={m.id}
-                      onClick={() => setSelectedModel(m.id)}
-                      className={`cursor-pointer border rounded-lg px-3.5 py-2.5 flex justify-between items-center transition ${
+                      className={`flex items-center justify-between gap-2 overflow-hidden rounded-lg border transition-all duration-200 ease-out motion-reduce:transition-none ${
+                        isDeleting ? "max-h-0 border-transparent p-0 opacity-0" : "max-h-24 px-3.5 py-2.5"
+                      } ${
                         isSelected
                           ? "border-emerald-500/70 bg-emerald-500/10"
                           : "border-zinc-800 bg-[#07090d]/70 hover:border-zinc-700"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="font-mono text-xs font-medium text-white truncate">
-                          {m.id}
-                        </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedModel(m.id)}
+                        aria-pressed={isSelected}
+                        className="min-w-0 flex-1 cursor-pointer text-left motion-reduce:transition-none"
+                      >
+                        <div className="truncate font-mono text-xs font-medium text-white">{m.id}</div>
                         <div className="mt-1 flex items-center gap-1.5 text-xs">
-                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300 font-mono">
-                            {m.provider}
-                          </span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 ${
-                              m.is_public
-                                ? "bg-emerald-500/15 text-emerald-300"
-                                : "bg-zinc-800/80 text-zinc-400"
-                            }`}
-                          >
+                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-zinc-300">{m.provider}</span>
+                          <span className={`rounded px-1.5 py-0.5 ${m.is_public ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-800/80 text-zinc-400"}`}>
                             {m.is_public ? "public" : "private"}
                           </span>
                         </div>
-                      </div>
+                      </button>
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteModel(m.id);
-                        }}
-                        className="text-xs text-zinc-500 hover:text-rose-400 px-2 py-1 rounded transition cursor-pointer"
+                        onClick={() => void handleDeleteModel(m)}
+                        disabled={deletingModelId !== null}
+                        aria-label={`Delete model ${m.id}`}
+                        className="shrink-0 rounded px-2 py-1 text-xs text-zinc-500 transition hover:text-rose-400 disabled:cursor-wait disabled:opacity-50"
                       >
                         Delete
                       </button>
@@ -623,7 +684,7 @@ export default function DashboardPage() {
                     disabled={registering || !newModelId.trim()}
                     className="bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 border border-zinc-700 text-xs font-medium px-3.5 py-1.5 rounded-lg transition cursor-pointer"
                   >
-                    {registering ? "Registering..." : "Register"}
+                    {registering ? "Registering…" : "Register model"}
                   </button>
                 </div>
               </form>
@@ -724,7 +785,7 @@ export default function DashboardPage() {
                     onClick={() => loadArtifacts(selectedModel)}
                     className="text-xs text-emerald-400 hover:text-emerald-300 cursor-pointer"
                   >
-                    Refresh
+                    Refresh artifacts
                   </button>
                 </div>
 
@@ -822,7 +883,7 @@ export default function DashboardPage() {
                   disabled={loading || !prompt.trim()}
                   className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer"
                 >
-                  {loading ? "Streaming..." : "Send Prompt"}
+                  {loading ? "Streaming…" : "Send prompt"}
                 </button>
               </div>
             </form>

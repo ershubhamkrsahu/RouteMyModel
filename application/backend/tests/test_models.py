@@ -111,7 +111,7 @@ def test_delete_model_owner_only(models_client: TestClient) -> None:
     create = models_client.post(
         "/v1/models",
         headers={"Authorization": "Bearer rmm_ws_alpha_key"},
-        json={"id": "alpha-del-test", "provider": "deterministic", "is_public": True},
+        json={"id": "alpha-del-test", "provider": "local_openai", "is_public": True},
     )
     assert create.status_code == 201
 
@@ -132,3 +132,12 @@ def test_delete_model_owner_only(models_client: TestClient) -> None:
         headers={"Authorization": "Bearer rmm_ws_alpha_key"},
     )
     assert missing.status_code == 404
+
+    restored = models_client.post(
+        "/v1/models",
+        headers={"Authorization": "Bearer rmm_ws_alpha_key"},
+        json={"id": "alpha-del-test", "provider": "local_openai", "is_public": True},
+    )
+    assert restored.status_code == 201
+    assert restored.json()["provider"] == "local_openai"
+    assert restored.json()["is_public"] is True
