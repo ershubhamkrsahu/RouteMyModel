@@ -63,6 +63,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState("");
   const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState("");
+  const [bootstrapError, setBootstrapError] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [bootstrapping, setBootstrapping] = useState(false);
   const [createdKey, setCreatedKey] = useState("");
@@ -221,7 +222,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     const form = event.currentTarget;
     const values = new FormData(form);
     setBootstrapping(true);
-    setError("");
+    setBootstrapError("");
     try {
       const result = await responseData<{ id: string; api_key: string }>(
         await fetch(`${API_BASE}/v1/session/bootstrap`, {
@@ -240,7 +241,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       setPendingConnection(result.id);
       await loadConnections();
     } catch (error) {
-      setError(
+      setBootstrapError(
         error instanceof Error
           ? error.message
           : "Unable to create a workspace API key",
@@ -357,9 +358,9 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         <input name="connection_name" required maxLength={80} placeholder="This browser" />
       </label>
       <p className="help">Format: workspace name (1–128 chars), connection name (1–80 chars). The generated key starts with <code>rmm_</code> and is shown once.</p>
-      {error && (
+      {bootstrapError && (
         <p role="alert" className="error">
-          {error}
+          {bootstrapError}
         </p>
       )}
       <button className="primary" disabled={bootstrapping}>
