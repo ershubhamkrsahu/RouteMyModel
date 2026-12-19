@@ -68,6 +68,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState("system");
   const [revision, setRevision] = useState(0);
   const [health, setHealth] = useState("Connecting");
+  const [compactHeader, setCompactHeader] = useState(false);
   const mobileNav = useRef<HTMLDialogElement>(null);
   const [rename, setRename] = useState("");
   const connection =
@@ -106,6 +107,13 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     }, 0);
     return () => clearTimeout(timer);
   }, [loadConnections]);
+
+  useEffect(() => {
+    const onScroll = () => setCompactHeader(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -209,10 +217,30 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
       setError(String(error));
     }
   }
-  function changeTheme(value: string) {
+  function applyTheme(value: string) {
     setTheme(value);
     localStorage.setItem("rmm-theme", value);
     document.documentElement.dataset.theme = value;
+  }
+  function cycleTheme(event: { clientX: number; clientY: number }) {
+    const order = ["system", "light", "dark"];
+    const next = order[(order.indexOf(theme) + 1) % order.length];
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    if (!reduce && doc.startViewTransition) {
+      const x = event.clientX;
+      const y = event.clientY;
+      const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const transition = doc.startViewTransition(() => applyTheme(next));
+      void (transition as unknown as { ready: Promise<void> }).ready?.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+          { duration: 420, easing: "cubic-bezier(0.2, 0, 0, 1)", pseudoElement: "::view-transition-new(root)" },
+        );
+      }).catch(() => {});
+      return;
+    }
+    applyTheme(next);
   }
   function toggleSidebar() {
     const next = !collapsed;
@@ -313,15 +341,15 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
             <Icon name="arrow" />
             <span>API documentation</span>
           </a>
-          <label className="theme-control">
+          <button
+            className="nav-action theme-button"
+            title={`Theme: ${theme}. Click to change.`}
+            aria-label={`Theme: ${theme}. Click to switch theme.`}
+            onClick={(e) => cycleTheme(e)}
+          >
             <Icon name="theme" />
-            <span className="sr-only">Theme preference</span>
-            <select value={theme} onChange={(e) => changeTheme(e.target.value)}>
-              <option value="system">System theme</option>
-              <option value="light">Light theme</option>
-              <option value="dark">Dark theme</option>
-            </select>
-          </label>
+            <span>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
+          </button>
           <button
             className="nav-action"
             title="Workspace access"
@@ -351,7 +379,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="workspace-main">
-        <header className="workspace-header">
+        <header className={`workspace-header ${compactHeader ? "compact" : ""}`}>
           <button
             className="icon-button mobile-menu"
             aria-label="Open navigation"
@@ -428,14 +456,10 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
             ))}
           </select>
         </label>
-        <label className="theme-control">
-          Theme
-          <select value={theme} onChange={(e) => changeTheme(e.target.value)}>
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
+        <button className="nav-action theme-button" onClick={(e) => cycleTheme(e)} aria-label={`Theme: ${theme}. Click to switch theme.`}>
+          <Icon name="theme" />
+          <span>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
+        </button>
         <button
           onClick={() => {
             mobileNav.current?.close();

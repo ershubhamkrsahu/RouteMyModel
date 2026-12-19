@@ -3,6 +3,11 @@ import Link from "next/link";
 import { type Model, type Usage, useResource } from "../data";
 import { useWorkspace } from "../WorkspaceShell";
 import Icon from "../Icon";
+import { useEffect, useState } from "react";
+function Odometer({ value }: { value: string | number }) {
+  const text = String(value);
+  return <span className="odometer" key={text}>{text.split("").map((c, i) => /\d/.test(c) ? <span className="odo-digit" style={{animationDelay:`${i*18}ms`}} key={`${i}-${c}`}>{c}</span> : <span key={i}>{c}</span>)}</span>;
+}
 export default function Overview() {
   const { connection } = useWorkspace();
   const models = useResource<Model[]>("/models", []);
@@ -14,9 +19,11 @@ export default function Overview() {
           usage.data.length,
       )
     : null;
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setMounted(true), 0); return () => clearTimeout(t); }, []);
   return (
     <>
-      <div className="page-title">
+      <div className={`page-title ${mounted ? "reveal" : ""}`}>
         <div>
           <span className="eyebrow">{connection.workspace_id}</span>
           <h1>Overview</h1>
@@ -32,22 +39,22 @@ export default function Overview() {
           {models.error || usage.error}
         </p>
       )}
-      <section className="metrics" aria-label="Workspace metrics">
+      <section className={`metrics ${mounted ? "reveal" : ""}`} aria-label="Workspace metrics" style={{animationDelay:"40ms"}}>
         <div>
           <span>Accessible models</span>
-          <strong>{models.loading ? "—" : models.data.length}</strong>
+          <strong>{models.loading ? "—" : <Odometer value={models.data.length} />}</strong>
         </div>
         <div>
           <span>Recent requests</span>
-          <strong>{usage.loading ? "—" : usage.data.length}</strong>
+          <strong>{usage.loading ? "—" : <Odometer value={usage.data.length} />}</strong>
         </div>
         <div>
           <span>Average latency</span>
-          <strong>{average === null ? "—" : `${average} ms`}</strong>
+          <strong>{average === null ? "—" : <><Odometer value={average} /> ms</>}</strong>
         </div>
         <div>
           <span>Recorded errors</span>
-          <strong>{usage.loading ? "—" : errors}</strong>
+          <strong>{usage.loading ? "—" : <Odometer value={errors} />}</strong>
         </div>
       </section>
       <p className="table-caption">
@@ -67,7 +74,7 @@ export default function Overview() {
           </Link>
         </section>
       )}
-      <div className="overview-columns">
+      <div className={`overview-columns ${mounted ? "reveal" : ""}`} style={{animationDelay:"80ms"}}>
         <section>
           <div className="section-heading">
             <h2>Recent requests</h2>

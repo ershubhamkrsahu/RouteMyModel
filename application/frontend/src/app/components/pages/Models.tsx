@@ -106,20 +106,22 @@ export default function Models() {
   }
   return (
     <>
-      <div className="page-title">
+      <div className="page-title reveal">
         <div>
           <h1>Models</h1>
           <p>Manage models, visibility and artifacts.</p>
         </div>
         <button
-          className="primary"
+          className="primary magnetic"
           onClick={() => {
             setError("");
             setRegister(true);
           }}
+          onMouseMove={(e) => { if (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; const r=e.currentTarget.getBoundingClientRect(); e.currentTarget.style.transform=`translate(${(e.clientX-r.left-r.width/2)*0.12}px, ${(e.clientY-r.top-r.height/2)*0.12}px)`; }}
+          onMouseLeave={(e) => { e.currentTarget.style.transform=''; }}
         >
           <Icon name="plus" />
-          Register model
+          <span className="mag-label">Register model</span>
         </button>
       </div>
       {notice && (
@@ -196,7 +198,7 @@ export default function Models() {
         </select>
       </div>
       <div className="table-wrap">
-        <table>
+        <table className="filter-reflow">
           <thead>
             <tr>
               <th>Model</th>
@@ -294,7 +296,7 @@ export default function Models() {
         </table>
       </div>
       <p className="table-caption">
-        {visible.length} of {models.data.length} accessible models
+        <span className="badge-pop" key={`${visible.length}-${models.data.length}`}>{visible.length}</span> of {models.data.length} accessible models
       </p>
       {selected && selected.status === "active" && (
         <Artifacts key={selected.id} model={selected} />
@@ -588,7 +590,8 @@ function Artifacts({ model }: { model: Model }) {
       {model.provider === "gguf" && owner && (
         <div className="upload-area">
           <div
-            className="dropzone"
+            className="dropzone spotlight"
+            onMouseMove={(e) => { const r=e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${e.clientX-r.left}px`); e.currentTarget.style.setProperty('--my', `${e.clientY-r.top}px`); }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -661,7 +664,7 @@ function Artifacts({ model }: { model: Model }) {
         </p>
       )}
       <div className="table-wrap">
-        <table>
+        <table className="filter-reflow">
           <thead>
             <tr>
               <th>File</th>
