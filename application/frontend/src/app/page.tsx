@@ -42,6 +42,18 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+function middleTruncate(filename: string): string {
+  const limit = 36;
+  if (filename.length <= limit) return filename;
+  const dot = filename.lastIndexOf(".");
+  const extension = dot > 0 ? filename.slice(dot) : "";
+  const stem = dot > 0 ? filename.slice(0, dot) : filename;
+  const room = Math.max(1, limit - extension.length - 1);
+  const head = Math.ceil(room / 2);
+  const tail = room - head;
+  return `${stem.slice(0, head)}…${tail ? stem.slice(-tail) : ""}${extension}`;
+}
+
 export default function DashboardPage() {
   const [apiKey, setApiKey] = useState("rmm_ws_alpha_key");
   const [models, setModels] = useState<RegisteredModel[]>([]);
@@ -332,7 +344,7 @@ export default function DashboardPage() {
   const isBeta = apiKey.trim() === "rmm_ws_beta_key";
 
   return (
-    <main className="min-h-screen text-zinc-100 px-4 py-6 md:px-8 md:py-8">
+    <main className="min-h-svh text-zinc-100 px-4 py-6 md:px-8 md:py-8">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Top Control Bar */}
         <header className="rounded-xl border border-zinc-800/90 bg-[#0d1117]/90 backdrop-blur px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-lg shadow-black/30">
@@ -344,7 +356,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2.5">
                 <h1 className="text-lg font-semibold tracking-tight text-white">RouteMyModel</h1>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium border ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium border ${
                     readyState === "ready"
                       ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
                       : readyState === "checking"
@@ -410,7 +422,7 @@ export default function DashboardPage() {
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Workspace API Key"
               aria-label="Workspace API Key"
-              className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 focus:outline-none rounded-lg px-3 py-1.5 text-xs font-mono text-zinc-200 w-44 sm:w-52"
+              className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3 py-1.5 text-xs font-mono text-zinc-200 w-44 sm:w-52"
             />
             <button
               type="button"
@@ -471,15 +483,15 @@ export default function DashboardPage() {
         {/* Telemetry Summary Strip */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5">
-            <div className="text-[11px] uppercase tracking-wider text-zinc-400">Visible Models</div>
+            <div className="text-xs uppercase tracking-wider text-zinc-400">Visible Models</div>
             <div className="mt-1 text-2xl font-semibold font-mono text-white">{models.length}</div>
           </div>
           <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5">
-            <div className="text-[11px] uppercase tracking-wider text-zinc-400">Workspace Requests</div>
+            <div className="text-xs uppercase tracking-wider text-zinc-400">Workspace Requests</div>
             <div className="mt-1 text-2xl font-semibold font-mono text-white">{usage.length}</div>
           </div>
           <div className="rounded-xl border border-zinc-800/80 bg-[#0d1117] px-4 py-3.5">
-            <div className="text-[11px] uppercase tracking-wider text-zinc-400">Avg Inference Latency</div>
+            <div className="text-xs uppercase tracking-wider text-zinc-400">Avg Inference Latency</div>
             <div className="mt-1 text-2xl font-semibold font-mono text-emerald-400">{avgLatencyMs} ms</div>
           </div>
         </section>
@@ -493,7 +505,7 @@ export default function DashboardPage() {
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
                   Model Catalog
                 </h2>
-                <span className="text-[11px] text-zinc-500">Select to target</span>
+                <span className="text-xs text-zinc-500">Select to target</span>
               </div>
 
               <ul className="space-y-2 text-sm max-h-60 overflow-y-auto pr-1">
@@ -518,7 +530,7 @@ export default function DashboardPage() {
                         <div className="font-mono text-xs font-medium text-white truncate">
                           {m.id}
                         </div>
-                        <div className="mt-1 flex items-center gap-1.5 text-[11px]">
+                        <div className="mt-1 flex items-center gap-1.5 text-xs">
                           <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300 font-mono">
                             {m.provider}
                           </span>
@@ -560,7 +572,7 @@ export default function DashboardPage() {
                     value={newModelId}
                     onChange={(e) => setNewModelId(e.target.value)}
                     placeholder="e.g. smollm2-135m"
-                    className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 focus:outline-none rounded-lg px-3 py-1.5 text-xs font-mono flex-1"
+                    className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3 py-1.5 text-xs font-mono flex-1"
                   />
                   <select
                     value={newProvider}
@@ -604,7 +616,7 @@ export default function DashboardPage() {
                 <div className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
                   Upload Model Artifact
                 </div>
-                <span className="font-mono text-[11px] rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 px-2 py-0.5 truncate max-w-44">
+                <span className="font-mono text-xs rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 px-2 py-0.5 truncate max-w-44">
                   {selectedModel}
                 </span>
               </div>
@@ -638,10 +650,10 @@ export default function DashboardPage() {
                 />
                 {artifactFile ? (
                   <div className="space-y-1">
-                    <div className="font-mono text-xs text-emerald-300 truncate">
-                      {artifactFile.name}
+                    <div className="font-mono text-xs text-emerald-300 truncate" title={artifactFile.name}>
+                      {middleTruncate(artifactFile.name)}
                     </div>
-                    <div className="text-[11px] text-zinc-400">
+                    <div className="text-xs text-zinc-400">
                       {formatBytes(artifactFile.size)} · Click to change file
                     </div>
                   </div>
@@ -651,7 +663,7 @@ export default function DashboardPage() {
                       Drop a <span className="font-mono text-emerald-300">.gguf</span> / model file here, or{" "}
                       <span className="text-emerald-400 underline underline-offset-2">browse</span>
                     </div>
-                    <div className="text-[11px] text-zinc-500">
+                    <div className="text-xs text-zinc-500">
                       Uploads to MinIO quarantine/ and triggers Redpanda SHA-256 validation
                     </div>
                   </div>
@@ -671,27 +683,27 @@ export default function DashboardPage() {
               </button>
 
               {uploadResult && (
-                <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/40 px-3 py-2 text-[11px] text-emerald-300 font-mono break-all">
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300 font-mono break-all">
                   {uploadResult}
                 </div>
               )}
 
               <div className="pt-3 border-t border-zinc-800/80 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                     Stored Artifacts ({artifacts.length})
                   </span>
                   <button
                     type="button"
                     onClick={() => loadArtifacts(selectedModel)}
-                    className="text-[11px] text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                    className="text-xs text-emerald-400 hover:text-emerald-300 cursor-pointer"
                   >
                     Refresh
                   </button>
                 </div>
 
                 {artifacts.length === 0 ? (
-                  <div className="text-[11px] text-zinc-500 py-2">
+                  <div className="text-xs text-zinc-500 py-2">
                     No artifacts uploaded for <span className="font-mono">{selectedModel}</span> yet.
                   </div>
                 ) : (
@@ -702,11 +714,11 @@ export default function DashboardPage() {
                         className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#07090d] px-3 py-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-mono text-zinc-200 truncate">{art.filename}</div>
-                          <div className="text-[11px] text-zinc-500">{formatBytes(art.size_bytes)}</div>
+                          <div className="font-mono text-zinc-200 truncate" title={art.filename}>{middleTruncate(art.filename)}</div>
+                          <div className="text-xs text-zinc-500">{formatBytes(art.size_bytes)}</div>
                         </div>
                         <span
-                          className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-mono ${
+                          className={`shrink-0 rounded px-2 py-0.5 text-xs font-mono ${
                             art.status === "validated"
                               ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                               : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
@@ -745,7 +757,7 @@ export default function DashboardPage() {
               <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
                 Inference Playground
               </h2>
-              <span className="text-[11px] text-zinc-500 font-mono">
+              <span className="text-xs text-zinc-500 font-mono">
                 POST /v1/chat/completions
               </span>
             </div>
@@ -757,7 +769,7 @@ export default function DashboardPage() {
                   value={selectedModel}
                   onChange={(e) => setSelectedModel(e.target.value)}
                   placeholder="Model ID"
-                  className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 focus:outline-none rounded-lg px-3 py-1.5 text-xs flex-1 min-w-44 font-mono text-zinc-100"
+                  className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3 py-1.5 text-xs flex-1 min-w-44 font-mono text-zinc-100"
                 />
                 <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
                   <input
@@ -781,11 +793,11 @@ export default function DashboardPage() {
                   }
                 }}
                 placeholder="Enter a prompt..."
-                className="w-full bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 focus:outline-none rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600"
+                className="w-full bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600"
               />
 
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-zinc-500">Tip: Ctrl/Cmd + Enter to send</span>
+                <span className="text-xs text-zinc-500">Tip: Ctrl/Cmd + Enter to send</span>
                 <button
                   type="submit"
                   disabled={loading || !prompt.trim()}
@@ -798,12 +810,12 @@ export default function DashboardPage() {
 
             <div className="flex-1 flex flex-col rounded-lg border border-zinc-800 bg-[#07090d] overflow-hidden">
               <div className="flex items-center justify-between px-3.5 py-2 border-b border-zinc-800/80 bg-zinc-900/40">
-                <span className="text-[11px] font-mono text-zinc-400">Assistant Output</span>
+                <span className="text-xs font-mono text-zinc-400">Assistant Output</span>
                 {reply && (
                   <button
                     type="button"
                     onClick={() => copyText("reply", reply)}
-                    className="text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                    className="text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
                   >
                     {copiedId === "reply" ? "Copied" : "Copy"}
                   </button>
@@ -833,7 +845,7 @@ export default function DashboardPage() {
             <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
               Recent Usage Logs
             </h2>
-            <span className="text-[11px] text-zinc-500">Isolated per workspace</span>
+            <span className="text-xs text-zinc-500">Isolated per workspace</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -853,19 +865,19 @@ export default function DashboardPage() {
                     <td className="py-2.5 pr-4 font-mono text-zinc-200">{log.model_id}</td>
                     <td className="py-2.5 pr-4 font-mono text-zinc-400">{log.provider}</td>
                     <td className="py-2.5 pr-4">
-                      <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] font-mono text-zinc-300">
+                      <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs font-mono text-zinc-300">
                         {log.stream ? "SSE" : "JSON"}
                       </span>
                     </td>
                     <td className="py-2.5 pr-4">
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[11px] font-mono ${
+                        className={`rounded px-1.5 py-0.5 text-xs font-mono ${
                           log.status_code < 400
                             ? "bg-emerald-500/15 text-emerald-300"
                             : "bg-rose-500/15 text-rose-300"
                         }`}
                       >
-                        {log.status_code}
+                        {log.status_code < 400 ? "OK" : "Error"} · {log.status_code}
                       </span>
                     </td>
                     <td className="py-2.5 pr-4 font-mono text-zinc-300">{log.latency_ms} ms</td>

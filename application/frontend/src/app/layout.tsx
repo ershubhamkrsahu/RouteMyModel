@@ -13,9 +13,17 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RouteMyModel — Multi-Tenant Inference Control Plane",
+  title: "RouteMyModel | Model Inference Control Plane",
   description:
-    "Workspace-isolated model registry, quarantined artifact pipeline, and OpenAI-compatible SSE inference playground.",
+    "Route models across isolated workspaces, validate model artifacts, and run OpenAI-compatible inference from one control plane.",
+  openGraph: {
+    title: "RouteMyModel | Model Inference Control Plane",
+    description:
+      "Route models across isolated workspaces, validate model artifacts, and run OpenAI-compatible inference from one control plane.",
+    siteName: "RouteMyModel",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", images: ["/opengraph-image"] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
