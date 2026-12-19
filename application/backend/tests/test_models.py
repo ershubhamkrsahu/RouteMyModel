@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, get_db
+from app.core.storage import get_s3_client
+from unittest.mock import MagicMock
 from app.core.seed import hash_api_key
 from app.main import app
 from app.models.tenant import ApiKey, Workspace
@@ -52,6 +54,11 @@ def models_client() -> TestClient: # pyright: ignore[reportInvalidTypeForm]
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
+    storage = MagicMock()
+    storage.get_paginator.return_value.paginate.return_value = [{}]
+    storage.list_objects_v2.return_value = {}
+    storage.list_object_versions.return_value = {}
+    app.dependency_overrides[get_s3_client] = lambda: storage
     try:
         yield TestClient(app)
     finally:

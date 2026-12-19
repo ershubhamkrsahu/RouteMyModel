@@ -148,3 +148,13 @@ bun run --cwd application/frontend lint
 ```
 
 GitHub Actions runs the backend tests and frontend build on pushes and pull requests.
+
+## Platform redesign branch
+
+See [migration and operations](application/verification/RUNBOOK.md) before upgrading an existing
+installation. The update introduces server-managed workspace connections, key expiration and rotation,
+model lifecycle cleanup, generation-scoped artifacts, and six redesigned frontend pages.
+
+Do not start the new worker against the old database schema. Run Alembic migrations with old API/worker
+writers stopped. Production requires HTTPS, `SESSION_SECURE=true`, and an explicit allowed browser
+origin in `CORS_ORIGINS`. Existing bearer clients remain supported.

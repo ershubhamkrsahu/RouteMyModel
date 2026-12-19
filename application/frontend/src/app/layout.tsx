@@ -15,7 +15,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://routemymodel.137.23.54.37.sslip.io",
+    process.env.NEXT_PUBLIC_SITE_URL ??
+      "https://routemymodel.137.23.54.37.sslip.io",
   ),
   title: "RouteMyModel | Model Inference Control Plane",
   description:
@@ -27,6 +28,7 @@ export const metadata: Metadata = {
     siteName: "RouteMyModel",
     type: "website",
   },
+  robots: { index: false, follow: false },
   twitter: { card: "summary_large_image", images: ["/opengraph-image"] },
 };
 
@@ -34,9 +36,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body className="min-h-full flex flex-col bg-[#07090d] text-zinc-100">
+      <body>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{document.documentElement.dataset.theme=localStorage.getItem('rmm-theme')||'system'}catch{document.documentElement.dataset.theme='system'}`,
+          }}
+        />
         <WorkspaceShell>{children}</WorkspaceShell>
       </body>
     </html>

@@ -1,5 +1,6 @@
+import asyncio
 import json
-import time 
+import time
 import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import Annotated, Literal
@@ -27,14 +28,17 @@ from app.models.usage import InferenceLog
 
 router = APIRouter(tags=["inference"])
 
+
 class ChatMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
     content: str
+
 
 class ChatCompletionRequest(BaseModel):
     model: str
     messages: list[ChatMessage] = Field(min_length=1)
     stream: bool = False
+
 
 ProviderResolver = Callable[[str], InferenceProvider]
 
@@ -53,11 +57,12 @@ def get_provider_resolver() -> ProviderResolver:
         if provider is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported provider '{provider_name}'"
+                detail=f"Unsupported provider '{provider_name}'",
             )
         return provider
 
     return resolve
+
 
 def _extract_prompt(messages: list[ChatMessage]) -> str:
     for msg in reversed(messages):
@@ -65,15 +70,16 @@ def _extract_prompt(messages: list[ChatMessage]) -> str:
             return msg.content
     return messages[-1].content
 
+
 async def _record_usage(
-        db: AsyncSession,
-        workspace_id: str,
-        model_id: str,
-        provider: str,
-        stream: bool,
-        status_code: int,
-        start_ns: int,
-)  -> None:
+    db: AsyncSession,
+    workspace_id: str,
+    model_id: str,
+    provider: str,
+    stream: bool,
+    status_code: int,
+    start_ns: int,
+) -> None:
     latency_ms = max(0, (time.perf_counter_ns() - start_ns) // 1_000_000)
 
     db.add(
@@ -86,9 +92,10 @@ async def _record_usage(
             status_code=status_code,
             latency_ms=latency_ms,
         )
-    ) 
-    
+    )
+
     await db.commit()
+
 
 @router.post("/chat/completions")
 async def chat_completions(
@@ -97,12 +104,18 @@ async def chat_completions(
     resolve_provider: Annotated[ProviderResolver, Depends(get_provider_resolver)],
     db: Annotated[AsyncSession, Depends(get_db)],
     redis_client: Annotated[redis.Redis, Depends(get_redis)],
-    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+    session_factory: Annotated[
+        async_sessionmaker[AsyncSession], Depends(get_session_factory)
+    ],
 ):
     # Enforce private-model ownership and workspace rate limit BEFORE ant provider work runs.
-    model = await authorize_model_access(payload.model, principal, db)
+    model = await authorize_model_access(payload.model, principal, db, lock=True)
     await enforce_workspace_rate_limit(principal, redis_client)
     provider = resolve_provider(model.provider)
+    if model.provider == "gguf":
+        from app.core.lifecycle import model_prefix
+
+        provider = GGUFLocalProvider(storage_prefix=model_prefix(model, "validated"))
 
     prompt = _extract_prompt(payload.messages)
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
@@ -111,9 +124,15 @@ async def chat_completions(
     start_ns = time.perf_counter_ns()
 
     if not payload.stream:
-        reply = await provider.generate(payload.model, prompt)
+        try:
+            reply = await provider.generate(payload.model, prompt)
+        finally:
+            if isinstance(provider, GGUFLocalProvider):
+                await asyncio.to_thread(provider.invalidate, model.id)
 
-        await _record_usage(db, principal.workspace_id, model.id, model.provider, False, 200, start_ns)
+        await _record_usage(
+            db, principal.workspace_id, model.id, model.provider, False, 200, start_ns
+        )
 
         return {
             "id": completion_id,
@@ -132,7 +151,11 @@ async def chat_completions(
     async def event_stream() -> AsyncIterator[str]:
         idx = 0
         async for chunk in provider.stream_generate(payload.model, prompt):
-            delta = {"role": "assistant", "content": chunk} if idx == 0 else {"content": chunk}
+            delta = (
+                {"role": "assistant", "content": chunk}
+                if idx == 0
+                else {"content": chunk}
+            )
             frame = {
                 "id": completion_id,
                 "object": "chat.completion.chunk",
@@ -154,10 +177,27 @@ async def chat_completions(
         yield "data: [DONE]\n\n"
 
         async with session_factory() as stream_db:
-            await _record_usage(stream_db, principal.workspace_id, model.id, model.provider, True, 200, start_ns)
+            await _record_usage(
+                stream_db,
+                principal.workspace_id,
+                model.id,
+                model.provider,
+                True,
+                200,
+                start_ns,
+            )
+
+    async def managed_stream():
+        try:
+            async for frame in event_stream():
+                yield frame
+        finally:
+            if isinstance(provider, GGUFLocalProvider):
+                await asyncio.to_thread(provider.invalidate, model.id)
+            await db.rollback()
 
     return StreamingResponse(
-        event_stream(),
+        managed_stream(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache"},
     )

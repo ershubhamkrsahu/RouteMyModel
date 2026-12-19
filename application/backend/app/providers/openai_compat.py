@@ -3,15 +3,16 @@ from collections.abc import AsyncIterator
 
 import httpx
 
+
 class OpenAICompatibleProvider:
     """Adapter for local runtime (Ollama, llama.cpp server) or external OpenAI-compatible APIs."""
 
     def __init__(
-            self,
-            base_url: str,
-            api_key: str = "local",
-            timeout: float = 60.0,
-            transport: httpx.AsyncBaseTransport | None = None,
+        self,
+        base_url: str,
+        api_key: str = "local",
+        timeout: float = 60.0,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
@@ -19,15 +20,11 @@ class OpenAICompatibleProvider:
         self._transport = transport
 
     def _headers(self) -> dict[str, str]:
-        return {
-            "Authorization": f"Bearer {self._api_key}"
-        }
+        return {"Authorization": f"Bearer {self._api_key}"}
 
-    async def generate(self, model_id: str,prompt : str) -> str:
+    async def generate(self, model_id: str, prompt: str) -> str:
         async with httpx.AsyncClient(
-            timeout=self._timeout,
-            trust_env=False,
-            transport=self._transport
+            timeout=self._timeout, trust_env=False, transport=self._transport
         ) as client:
             resp = await client.post(
                 f"{self._base_url}/chat/completions",
@@ -44,9 +41,7 @@ class OpenAICompatibleProvider:
 
     async def stream_generate(self, model_id: str, prompt: str) -> AsyncIterator[str]:
         async with httpx.AsyncClient(
-            timeout=self._timeout,
-            trust_env=False,
-            transport=self._transport
+            timeout=self._timeout, trust_env=False, transport=self._transport
         ) as client:
             async with client.stream(
                 "POST",

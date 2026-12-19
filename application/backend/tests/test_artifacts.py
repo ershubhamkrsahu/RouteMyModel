@@ -20,6 +20,16 @@ class FakeS3Client:
         self.objects: dict[tuple[str, str], dict] = {}
         self.published: list[dict] = []
 
+    def get_paginator(self, operation):
+        client = self
+        class Paginator:
+            def paginate(self, **kwargs):
+                yield getattr(client, operation)(**kwargs)
+        return Paginator()
+
+    def upload_fileobj(self, stream, bucket, key, ExtraArgs):
+        self.put_object(bucket, key, stream.read(), ExtraArgs["Metadata"])
+
     def head_bucket(self, Bucket: str) -> None:
         if Bucket not in self.buckets:
             from botocore.exceptions import ClientError

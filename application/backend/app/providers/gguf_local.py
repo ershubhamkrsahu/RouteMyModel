@@ -18,21 +18,44 @@ class GGUFLocalProvider:
         cache_dir: str = "/tmp/rmm_gguf_cache",
         n_ctx: int = 2048,
         max_tokens: int = 256,
+        storage_prefix: str = "validated/",
     ) -> None:
+        self._storage_prefix = storage_prefix
         self._cache_dir = Path(cache_dir)
         self._n_ctx = n_ctx
         self._max_tokens = max_tokens
         self._lock = threading.Lock()
         self._models: dict[str, tuple[str, Any]] = {}
 
+    def invalidate(self, model_id: str) -> None:
+        import shutil
+
+        with self._lock:
+            cached = self._models.pop(model_id, None)
+            if cached is not None:
+                cached[1].close()
+            path = self._cache_dir / model_id
+            if path.parent == self._cache_dir:
+                shutil.rmtree(path, ignore_errors=True)
+
     def _find_validated_gguf(self, model_id: str) -> tuple[str, str]:
         s3 = get_s3_client()
-        resp = s3.list_objects_v2(Bucket=settings.s3_bucket, Prefix="validated/")
-        for obj in resp.get("Contents", []):
+        objects = (
+            obj
+            for page in s3.get_paginator("list_objects_v2").paginate(
+                Bucket=settings.s3_bucket, Prefix=self._storage_prefix
+            )
+            for obj in page.get("Contents", [])
+        )
+        for obj in objects:
             key: str = obj["Key"]
             parts = key.split("/")
             # Expected key shape: validated/{workspace_id}/{model_id}/{filename}
-            if len(parts) >= 4 and parts[2] == model_id and key.lower().endswith(".gguf"):
+            if (
+                len(parts) >= 4
+                and parts[2] == model_id
+                and key.lower().endswith(".gguf")
+            ):
                 etag = str(obj.get("ETag", ""))
                 return key, etag
         raise HTTPException(
@@ -55,12 +78,17 @@ class GGUFLocalProvider:
             if cached is not None and cached[0] == f"{key}:{etag}":
                 return cached[1]
 
-            local_path = self._cache_dir / model_id / Path(key).name
+            import hashlib
+
+            cache_name = hashlib.sha256(f"{key}:{etag}".encode()).hexdigest() + ".gguf"
+            local_path = self._cache_dir / model_id / cache_name
             local_path.parent.mkdir(parents=True, exist_ok=True)
             if not local_path.exists():
                 s3 = get_s3_client()
                 s3.download_file(settings.s3_bucket, key, str(local_path))
 
+            if cached is not None:
+                cached[1].close()
             llm = Llama(
                 model_path=str(local_path),
                 n_ctx=self._n_ctx,

@@ -2,210 +2,503 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import Icon from "./Icon";
-import type { IconName } from "./Icon";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import Icon, { type IconName } from "./Icon";
+import Drawer from "./Drawer";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
-
-interface UndoModel {
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
+export interface Connection {
   id: string;
-  provider: string;
-  is_public: boolean;
-  apiKey: string;
+  name: string;
+  workspace_id: string;
+  workspace_name: string;
+  key_id: string;
+  access: string;
 }
-
-interface WorkspaceAccount {
-  label: string;
-  apiKey: string;
-  keyId?: string;
+interface WorkspaceContext {
+  connection: Connection;
+  revision: number;
+  refresh: () => void;
+  request: (path: string, init?: RequestInit) => Promise<Response>;
 }
-
-const demoAccounts: WorkspaceAccount[] = [
-  { label: "Demo A · ws-alpha", apiKey: "rmm_ws_alpha_key" },
-  { label: "Demo B · ws-beta", apiKey: "rmm_ws_beta_key" },
-];
-
-const WorkspaceKeyContext = createContext<
-  {
-    apiKey: string;
-    selectAccount: (apiKey: string) => void;
-    accounts: WorkspaceAccount[];
-    addAccount: (label: string, apiKey: string, keyId?: string) => void;
-    removeAccount: (apiKey: string) => void;
-    workspaceRevision: number;
-    addUndoModel: (model: Omit<UndoModel, "apiKey">, apiKey: string) => void;
-  } | null
->(null);
-
+const Context = createContext<WorkspaceContext | null>(null);
+export function useWorkspace() {
+  const context = useContext(Context);
+  if (!context) throw new Error("Workspace connection is required");
+  return context;
+}
+export async function responseData<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(
+      typeof body.detail === "string"
+        ? body.detail
+        : `Request failed (${response.status}). Try again.`,
+    );
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
 const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Overview", icon: "overview" },
   { href: "/models", label: "Models", icon: "models" },
   { href: "/playground", label: "Playground", icon: "playground" },
   { href: "/usage", label: "Usage", icon: "usage" },
   { href: "/keys", label: "API keys", icon: "keys" },
+  { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
-export function useWorkspaceKey() {
-  const workspace = useContext(WorkspaceKeyContext);
-  if (!workspace) throw new Error("useWorkspaceKey must be used within WorkspaceShell");
-  return workspace;
-}
-
 export default function WorkspaceShell({ children }: { children: ReactNode }) {
-  const [apiKey, setApiKey] = useState("rmm_ws_alpha_key");
-  const [accounts, setAccounts] = useState(demoAccounts);
-  const [workspaceRevision, setWorkspaceRevision] = useState(0);
-  const [undoModels, setUndoModels] = useState<UndoModel[]>([]);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
-  const [undoError, setUndoError] = useState<string | null>(null);
-  const undoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pathname = usePathname();
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [selected, setSelected] = useState("");
+  const [initialized, setInitialized] = useState(false);
+  const [error, setError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [theme, setTheme] = useState("system");
+  const [revision, setRevision] = useState(0);
+  const [health, setHealth] = useState("Connecting");
+  const mobileNav = useRef<HTMLDialogElement>(null);
+  const [rename, setRename] = useState("");
+  const connection =
+    connections.find((item) => item.id === selected) ?? connections[0];
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
-  useEffect(() => {
-    const light = localStorage.getItem("rmm-theme") === "light";
-    document.documentElement.dataset.theme = light ? "light" : "dark";
-  }, []);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("rmm-accounts");
-    const activeKey = localStorage.getItem("rmm-active-account");
-    if (!saved) {
-      if (activeKey === demoAccounts[1].apiKey) setTimeout(() => setApiKey(activeKey), 0);
-      return;
-    }
+  const loadConnections = useCallback(async () => {
     try {
-      const parsed: unknown = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        const custom = parsed.filter((item): item is WorkspaceAccount =>
-          item && typeof item.label === "string" && typeof item.apiKey === "string" && item.label.trim() && item.apiKey.trim()
-        );
-        setTimeout(() => {
-          setAccounts([...demoAccounts, ...custom]);
-          if (activeKey && [...demoAccounts, ...custom].some((account) => account.apiKey === activeKey)) setApiKey(activeKey);
-        }, 0);
-      }
-    } catch {
-      localStorage.removeItem("rmm-accounts");
-    }
-  }, []);
-
-  const addAccount = (label: string, key: string, keyId?: string) => {
-    const account = { label: label.trim(), apiKey: key.trim(), keyId };
-    if (!account.label || !account.apiKey) return;
-    const custom = [...accounts.filter((item) => !demoAccounts.some((demo) => demo.apiKey === item.apiKey) && item.apiKey !== account.apiKey), account];
-    localStorage.setItem("rmm-accounts", JSON.stringify(custom));
-    localStorage.setItem("rmm-active-account", account.apiKey);
-    setAccounts([...demoAccounts, ...custom]);
-    setApiKey(account.apiKey);
-  };
-
-  const selectAccount = (key: string) => {
-    setApiKey(key);
-    localStorage.setItem("rmm-active-account", key);
-  };
-
-  const removeAccount = (key: string) => {
-    const custom = accounts.filter((item) => !demoAccounts.some((demo) => demo.apiKey === item.apiKey) && item.apiKey !== key);
-    localStorage.setItem("rmm-accounts", JSON.stringify(custom));
-    setAccounts([...demoAccounts, ...custom]);
-    if (apiKey === key) selectAccount(demoAccounts[0].apiKey);
-  };
-
-  const toggleTheme = () => {
-    const light = document.documentElement.dataset.theme !== "light";
-    document.documentElement.dataset.theme = light ? "light" : "dark";
-    localStorage.setItem("rmm-theme", light ? "light" : "dark");
-  };
-
-  const addUndoModel = useCallback((model: Omit<UndoModel, "apiKey">, key: string) => {
-    const item = { ...model, apiKey: key };
-    const previousTimer = undoTimers.current.get(model.id);
-    if (previousTimer) clearTimeout(previousTimer);
-    setUndoModels((current) => [...current.filter((entry) => entry.id !== model.id), item]);
-    undoTimers.current.set(model.id, setTimeout(() => {
-      setUndoModels((current) => current.filter((entry) => entry.id !== model.id));
-      undoTimers.current.delete(model.id);
-    }, 5000));
-  }, []);
-
-  useEffect(() => () => {
-    undoTimers.current.forEach((timer) => clearTimeout(timer));
-  }, []);
-
-  const undoDelete = async (model: UndoModel) => {
-    clearTimeout(undoTimers.current.get(model.id));
-    undoTimers.current.delete(model.id);
-    setRestoringId(model.id);
-    setUndoError(null);
-    try {
-      const res = await fetch(`${API_BASE}/v1/models`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${model.apiKey.trim()}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ id: model.id, provider: model.provider, is_public: model.is_public }),
-      });
-      if (!res.ok) throw new Error(`Restore HTTP ${res.status}: ${await res.text()}`);
-      setUndoModels((current) => current.filter((item) => item.id !== model.id));
-      setWorkspaceRevision((current) => current + 1);
-    } catch (err) {
-      setUndoError(err instanceof Error ? err.message : "Failed to restore model");
+      const items = await responseData<Connection[]>(
+        await fetch(`${API_BASE}/v1/session`, {
+          credentials: "include",
+          cache: "no-store",
+        }),
+      );
+      setConnections(items);
+      setError("");
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to retrieve workspace connections",
+      );
     } finally {
-      setRestoringId(null);
+      setInitialized(true);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    // Remove credentials persisted by previous frontend versions; reconnect explicitly.
+    localStorage.removeItem("rmm-accounts");
+    localStorage.removeItem("rmm-active-account");
+    const timer = setTimeout(() => {
+      setCollapsed(localStorage.getItem("rmm-sidebar") === "collapsed");
+      setTheme(localStorage.getItem("rmm-theme") ?? "system");
+      void loadConnections();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadConnections]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function check() {
+      try {
+        const response = await fetch(`${API_BASE}/ready`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const data = await response.json();
+        setHealth(
+          response.ok && data.status === "ready"
+            ? "Cluster ready"
+            : response.status === 503
+              ? "Degraded"
+              : "Status unavailable",
+        );
+      } catch {
+        if (!controller.signal.aborted) setHealth("Offline");
+      }
+    }
+    void check();
+    const timer = setInterval(check, 30000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [revision]);
+
+  const request = useCallback(
+    async (path: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      headers.set("X-RMM-Connection", connection?.id ?? "");
+      headers.set("X-RMM-CSRF", "1");
+      if (typeof init.body === "string")
+        headers.set("Content-Type", "application/json");
+      let response: Response;
+      try {
+        response = await fetch(`${API_BASE}/v1${path}`, {
+          ...init,
+          headers,
+          credentials: "include",
+          cache: "no-store",
+        });
+      } catch (error) {
+        if (init.signal?.aborted) throw error;
+        throw new Error(
+          "Server unreachable. Check your connection and try again.",
+        );
+      }
+      if (response.status === 401) {
+        // Revalidate connections without applying data from a previous workspace.
+        void loadConnections();
+      }
+      return response;
+    },
+    [connection?.id, loadConnections],
+  );
+
+  async function connect(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (connecting) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setConnecting(true);
+    setError("");
+    try {
+      const result = await responseData<{ id: string }>(
+        await fetch(`${API_BASE}/v1/session`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json", "X-RMM-CSRF": "1" },
+          body: JSON.stringify({
+            name: values.get("name"),
+            api_key: values.get("key"),
+          }),
+        }),
+      );
+      form.reset();
+      await loadConnections();
+      setSelected(result.id);
+      setPanel(false);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to the server",
+      );
+    } finally {
+      setConnecting(false);
+    }
+  }
+  async function disconnect() {
+    if (!connection) return;
+    try {
+      await responseData(
+        await request(`/session/${connection.id}`, { method: "DELETE" }),
+      );
+      await loadConnections();
+    } catch (error) {
+      setError(String(error));
+    }
+  }
+  function changeTheme(value: string) {
+    setTheme(value);
+    localStorage.setItem("rmm-theme", value);
+    document.documentElement.dataset.theme = value;
+  }
+  function toggleSidebar() {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem("rmm-sidebar", next ? "collapsed" : "expanded");
+  }
+  const links = navigation.map((item) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      title={collapsed ? item.label : undefined}
+      onClick={() => mobileNav.current?.close()}
+      aria-current={pathname === item.href ? "page" : undefined}
+    >
+      <Icon name={item.icon} size={18} />
+      <span>{item.label}</span>
+    </Link>
+  ));
+  const connectForm = (
+    <form onSubmit={connect} className="form-stack">
+      <p className="muted">
+        Connect with a workspace API key. This is a workspace connection, not a
+        personal user account.
+      </p>
+      <label>
+        Connection name
+        <input
+          name="name"
+          required
+          maxLength={80}
+          placeholder="Production"
+          autoComplete="organization"
+        />
+      </label>
+      <label>
+        Workspace API key
+        <input
+          name="key"
+          type="password"
+          required
+          autoComplete="off"
+          placeholder="rmm_…"
+          spellCheck={false}
+        />
+      </label>
+      <p className="help">
+        The key is verified by the server. Your browser receives an HttpOnly
+        session cookie; the secret is not saved in browser storage.
+      </p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <button className="primary" disabled={connecting}>
+        {connecting ? "Connecting…" : "Connect workspace"}
+      </button>
+    </form>
+  );
 
   return (
-    <WorkspaceKeyContext.Provider value={{ apiKey, selectAccount, accounts, addAccount, removeAccount, workspaceRevision, addUndoModel }}>
-      <header className="sticky top-0 z-20 border-b border-zinc-800 bg-[#0d1117]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-3 md:px-8">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded text-sm font-semibold tracking-tight text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"><Icon name="models" size={18} /></span>
-            <span>RouteMyModel<span className="ml-2 hidden text-xs font-medium uppercase tracking-wider text-zinc-500 lg:inline">Control plane</span></span>
-          </Link>
-          <nav aria-label="Main navigation" className="flex max-w-full gap-1 overflow-x-auto">
-            {navigation.map(({ href, label, icon }) => {
-              const active = pathname === href;
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 ${active ? "bg-emerald-500/15 text-emerald-200" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"}`}
-                >
-                  <Icon name={icon} size={15} />
-                  {label}
-                </Link>
-              );
-            })}
-          </nav>
-          <button type="button" onClick={toggleTheme} aria-label="Toggle light and dark theme" className="inline-flex items-center gap-2 rounded-md border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:bg-zinc-900">
-            <Icon name="theme" size={15} />
-            <span className="hidden sm:inline">Theme</span>
+    <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
+      <aside className="sidebar" aria-label="Workspace navigation">
+        <Link href="/" className="brand">
+          <span className="brand-mark">
+            <Icon name="models" size={24} />
+          </span>
+          <span>RouteMyModel</span>
+        </Link>
+        <div className="workspace-picker">
+          <span className="avatar" aria-hidden="true">
+            {connection?.workspace_name.slice(0, 2).toUpperCase() ?? "RM"}
+          </span>
+          <label>
+            <span className="sr-only">Workspace connection</span>
+            <select
+              value={connection?.id ?? ""}
+              onChange={(e) => setSelected(e.target.value)}
+            >
+              {!connection && <option value="">Connect workspace</option>}
+              {connections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.workspace_name}
+                </option>
+              ))}
+            </select>
+            <code>{connection?.workspace_id ?? "No connection"}</code>
+          </label>
+        </div>
+        <nav aria-label="Main navigation">{links}</nav>
+        <div className="sidebar-footer">
+          <a
+            className="nav-action"
+            href={`${API_BASE}/docs`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="arrow" />
+            <span>API documentation</span>
+          </a>
+          <label className="theme-control">
+            <Icon name="theme" />
+            <span className="sr-only">Theme preference</span>
+            <select value={theme} onChange={(e) => changeTheme(e.target.value)}>
+              <option value="system">System theme</option>
+              <option value="light">Light theme</option>
+              <option value="dark">Dark theme</option>
+            </select>
+          </label>
+          <button
+            className="nav-action"
+            title="Workspace access"
+            onClick={() => setPanel(true)}
+          >
+            <Icon name="workspace" />
+            <span>Workspace access</span>
+          </button>
+          {connection && (
+            <button
+              className="nav-action"
+              title="Disconnect workspace"
+              onClick={disconnect}
+            >
+              <Icon name="disconnect" />
+              <span>Disconnect</span>
+            </button>
+          )}
+          <button
+            className="nav-action"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={toggleSidebar}
+          >
+            <Icon name="sidebar" />
+            <span>Collapse sidebar</span>
           </button>
         </div>
-      </header>
-      {children}
-      {undoModels.length > 0 && (
-        <div className="fixed bottom-4 right-4 z-50 flex max-h-[50svh] w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto" aria-live="polite">
-          {undoError && <div role="alert" className="rounded-lg border border-rose-700/60 bg-rose-950 px-4 py-3 text-xs text-rose-200">{undoError}</div>}
-          {undoModels.map((model) => (
-            <div key={model.id} role="status" className="toast-enter rounded-lg border border-emerald-700/60 bg-emerald-950 px-4 py-3 text-sm text-emerald-100 shadow-lg shadow-emerald-950/40">
-              <div className="flex items-center justify-between gap-3">
-                <span className="min-w-0 break-all">Deleted model <code>{model.id}</code></span>
-                <button
-                  type="button"
-                  onClick={() => void undoDelete(model)}
-                  disabled={restoringId !== null}
-                  aria-label={`Undo deletion of ${model.id}`}
-                  className="shrink-0 rounded px-2 py-1 font-medium text-emerald-200 underline underline-offset-2 hover:text-white disabled:opacity-50"
-                >
-                  {restoringId === model.id ? "Restoring…" : "Undo"}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+      </aside>
+      <div className="workspace-main">
+        <header className="workspace-header">
+          <button
+            className="icon-button mobile-menu"
+            aria-label="Open navigation"
+            onClick={() => mobileNav.current?.showModal()}
+          >
+            <Icon name="menu" size={20} />
+          </button>
+          <div className="breadcrumbs">
+            <span>{connection?.workspace_name ?? "RouteMyModel"}</span>
+            <span aria-hidden="true">/</span>
+            <strong>
+              {navigation.find((item) => item.href === pathname)?.label ??
+                "Workspace"}
+            </strong>
+          </div>
+          <div className="header-actions">
+            <span
+              className={`health ${health === "Cluster ready" ? "success" : "muted"}`}
+            >
+              <i />
+              {health}
+            </span>
+            <button
+              className="icon-button"
+              onClick={refresh}
+              aria-label="Refresh workspace"
+            >
+              <Icon name="refresh" />
+            </button>
+          </div>
+        </header>
+        <main className="page-content">
+          {!initialized ? (
+            <div className="skeleton" aria-label="Loading connections" />
+          ) : !connection ? (
+            <section className="onboarding">
+              <span className="eyebrow">WORKSPACE ACCESS</span>
+              <h1>Connect your workspace</h1>
+              {connectForm}
+            </section>
+          ) : (
+            <Context.Provider
+              value={{ connection, revision, refresh, request }}
+            >
+              <div key={connection.id}>{children}</div>
+            </Context.Provider>
+          )}
+        </main>
+      </div>
+      <dialog ref={mobileNav} className="navigation-drawer">
+        <button
+          className="icon-button drawer-close"
+          onClick={() => mobileNav.current?.close()}
+          aria-label="Close navigation"
+        >
+          <Icon name="close" />
+        </button>
+        <div className="brand">RouteMyModel</div>
+        <nav>{links}</nav>
+        <label className="form-stack">
+          Workspace
+          <select
+            aria-label="Mobile workspace connection"
+            value={connection?.id ?? ""}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              mobileNav.current?.close();
+            }}
+          >
+            {connections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="theme-control">
+          Theme
+          <select value={theme} onChange={(e) => changeTheme(e.target.value)}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <button
+          onClick={() => {
+            mobileNav.current?.close();
+            setPanel(true);
+          }}
+        >
+          Workspace access
+        </button>
+      </dialog>
+      {panel && (
+        <Drawer
+          title="Workspace access"
+          onClose={() => {
+            setPanel(false);
+            setError("");
+          }}
+        >
+          {connection && (
+            <section className="panel-section">
+              <h2>{connection.workspace_name}</h2>
+              <code>{connection.workspace_id}</code>
+              <p className="muted">{connection.access}</p>
+              <Link href="/keys" onClick={() => setPanel(false)}>
+                Manage API keys →
+              </Link>
+            </section>
+          )}
+          {connection && (
+            <form
+              className="form-stack panel-section"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                try {
+                  await responseData(
+                    await request(`/session/${connection.id}`, {
+                      method: "PATCH",
+                      body: JSON.stringify({ name: rename.trim() }),
+                    }),
+                  );
+                  await loadConnections();
+                  setRename("");
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              <label>
+                Connection name
+                <input
+                  value={rename}
+                  onChange={(e) => setRename(e.target.value)}
+                  placeholder={connection.name}
+                  required
+                  maxLength={80}
+                />
+              </label>
+              <button disabled={!rename.trim()}>Rename connection</button>
+            </form>
+          )}
+          <h2>Connect workspace</h2>
+          {connectForm}
+        </Drawer>
       )}
-    </WorkspaceKeyContext.Provider>
+    </div>
   );
 }

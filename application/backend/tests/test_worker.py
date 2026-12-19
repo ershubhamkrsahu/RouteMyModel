@@ -17,6 +17,9 @@ class _FakeWorkerS3:
     def put_object(self, Bucket: str, Key: str, Body: bytes, Metadata: dict[str, str]) -> None:
         self.objects[(Bucket, Key)] = {"body": Body, "metadata": Metadata}
 
+    def copy_object(self, Bucket, Key, CopySource, Metadata, MetadataDirective):
+        self.put_object(Bucket, Key, self.objects[(CopySource["Bucket"], CopySource["Key"])]["body"], Metadata)
+
     def delete_object(self, Bucket: str, Key: str) -> None:
         self.objects.pop((Bucket, Key), None)
 

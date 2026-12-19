@@ -12,6 +12,7 @@ from app.models.usage import InferenceLog
 
 router = APIRouter(tags=["usage"])
 
+
 class UsageLogResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -23,6 +24,7 @@ class UsageLogResponse(BaseModel):
     status_code: int
     latency_ms: int
     created_at: datetime
+
 
 @router.get("/usage", response_model=list[UsageLogResponse])
 async def list_usage(

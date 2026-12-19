@@ -1,12 +1,14 @@
 from collections.abc import AsyncIterator
 from typing import Protocol
 
+
 class InferenceProvider(Protocol):
     """Contract that all inference adapters (deterministic, llama.cpp, external APIs) implement."""
 
     async def generate(self, model_id: str, prompt: str) -> str: ...
 
     def stream_generate(self, model_id: str, prompt: str) -> AsyncIterator[str]: ...
+
 
 class DeterministicProvider:
     """Predictable in-process provider for testing routing, auth, and SSE framing."""

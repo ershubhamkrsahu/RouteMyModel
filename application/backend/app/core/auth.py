@@ -1,73 +1,97 @@
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.config import settings
 from app.core.seed import hash_api_key
-from app.models.tenant import ApiKey, RegisteredModel
+from app.models.tenant import ApiKey, BrowserConnection, RegisteredModel
+
 
 @dataclass(frozen=True)
 class WorkspacePrincipal:
     workspace_id: str
     key_id: str
 
+
+def expired(value: datetime | None) -> bool:
+    return value is not None and value.replace(tzinfo=timezone.utc) <= datetime.now(
+        timezone.utc
+    )
+
+
+def check_browser_origin(request: Request) -> None:
+    # Cookie authentication requires both a trusted origin and a non-simple header.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("origin")
+        if (
+            origin not in settings.cors_origins
+            or request.headers.get("x-rmm-csrf") != "1"
+        ):
+            raise HTTPException(403, "Request origin is not allowed")
+
+
 async def require_workspace(
-        db: Annotated[AsyncSession, Depends(get_db)],
-        authorization: Annotated[str | None, Header()] = None,
-    ) -> WorkspacePrincipal:
-    """Validate Bearer API key against PostgreSQL and return the owning workspace principal."""
-    if not authorization or not authorization.startswith("Bearer "):
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> WorkspacePrincipal:
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ").strip()
+        key = await db.scalar(
+            select(ApiKey).where(ApiKey.key_hash == hash_api_key(token))
+        )
+    else:
+        check_browser_origin(request)
+        token = request.cookies.get("rmm_session", "")
+        connection = (
+            await db.scalar(
+                select(BrowserConnection).where(
+                    BrowserConnection.session_hash == hash_api_key(token),
+                    BrowserConnection.id == request.headers.get("x-rmm-connection", ""),
+                )
+            )
+            if token
+            else None
+        )
+        key = (
+            await db.get(ApiKey, connection.key_id)
+            if connection and not expired(connection.expires_at)
+            else None
+        )
+    if key is None or not key.is_active or expired(key.expires_at):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing or invalid Authorization header",
+            401,
+            "Invalid, expired or revoked workspace credential",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
-    token = authorization.removeprefix("Bearer ").strip()
-    token_hash = hash_api_key(token)
-    
-    result = await db.execute(
-        select(ApiKey).where(
-            ApiKey.key_hash == token_hash, 
-            ApiKey.is_active.is_(True))
-    )
-
-    api_key = result.scalar_one_or_none()
-    if api_key is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid workspace API key",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    return WorkspacePrincipal(
-        workspace_id=api_key.workspace_id,
-        key_id=api_key.id
-    )
+    key.last_used_at = datetime.now(timezone.utc)
+    # Authentication metadata must not hold a write transaction through streamed responses.
+    await db.commit()
+    return WorkspacePrincipal(workspace_id=key.workspace_id, key_id=key.id)
 
 
 async def authorize_model_access(
-        model_id: str, 
-        principal: WorkspacePrincipal,
-        db: AsyncSession,
-    ) -> RegisteredModel:
-    """Enforce workspace ownership on private models before inference runs."""
-    result = await db.execute(select(RegisteredModel).where(RegisteredModel.id == model_id))
-    model = result.scalar_one_or_none()
-
+    model_id: str,
+    principal: WorkspacePrincipal,
+    db: AsyncSession,
+    *,
+    lock: bool = False,
+) -> RegisteredModel:
+    query = select(RegisteredModel).where(RegisteredModel.id == model_id)
+    if lock:
+        query = query.with_for_update()
+    model = await db.scalar(query)
     if model is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Model '{model_id}' not found",
-        )
-
+        raise HTTPException(404, "Model not found")
     if not model.is_public and model.owner_workspace_id != principal.workspace_id:
+        raise HTTPException(403, "Workspace does not have access to this private model")
+    if model.status != "active":
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Workspace does not have access to this private model",
+            409, "Model is unavailable while artifact cleanup is pending"
         )
-
     return model
