@@ -3,6 +3,7 @@
 import { useWorkspace } from "../WorkspaceShell";
 import { useResource, bytes } from "../data";
 import Link from "next/link";
+import Icon from "../Icon";
 
 export default function Settings() {
   const { connection, theme, setTheme } = useWorkspace();
@@ -56,29 +57,21 @@ export default function Settings() {
               Switch between the warm light catalog and the low-glare dark
               catalog. Your preference is stored on this device.
             </p>
-            <div className="theme-previews">
+            <div className="theme-segment" data-theme={theme} role="group" aria-label="Color theme">
               <button
-                className="theme-preview preview-light"
+                type="button"
                 aria-pressed={theme === "light"}
-                onClick={() => setTheme("light")}
+                onClick={(event) => window.dispatchEvent(new CustomEvent("rmm-theme", { detail: { theme: "light", x: event.clientX, y: event.clientY } }))}
               >
-                <span className="swatches" aria-hidden="true">
-                  <i style={{ background: "#f8f7f4" }} />
-                  <i style={{ background: "#ffffff" }} />
-                  <i style={{ background: "#ff5800" }} />
-                </span>
+                <Icon name="theme" size={16} />
                 <span>Light</span>
               </button>
               <button
-                className="theme-preview preview-dark"
+                type="button"
                 aria-pressed={theme === "dark"}
-                onClick={() => setTheme("dark")}
+                onClick={(event) => window.dispatchEvent(new CustomEvent("rmm-theme", { detail: { theme: "dark", x: event.clientX, y: event.clientY } }))}
               >
-                <span className="swatches" aria-hidden="true">
-                  <i style={{ background: "#151514" }} />
-                  <i style={{ background: "#1e1e1c" }} />
-                  <i style={{ background: "#ff823e" }} />
-                </span>
+                <Icon name="theme" size={16} />
                 <span>Dark</span>
               </button>
             </div>

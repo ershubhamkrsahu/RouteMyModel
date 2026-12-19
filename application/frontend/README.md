@@ -17,7 +17,7 @@ bun install
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). By default, the browser sends API requests to `http://127.0.0.1:8000`. Set `NEXT_PUBLIC_API_BASE_URL` before starting or building the app to use another API origin. Leave it empty when the app and API are served through the same reverse proxy.
+Open [http://localhost:3000](http://localhost:3000). By default, the browser sends API requests through the dashboard origin (`/v1/...`), which keeps the HttpOnly session cookie same-site when you use either `localhost` or `127.0.0.1`. Set `NEXT_PUBLIC_API_BASE_URL` before starting or building the app to use another API origin. Leave it empty when the app and API are served through the same reverse proxy.
 
 ## Production build
 

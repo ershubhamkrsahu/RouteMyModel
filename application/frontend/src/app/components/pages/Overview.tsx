@@ -23,9 +23,9 @@ export default function Overview() {
     <>
       <div className="page-head">
         <div>
-          <span className="eyebrow">{connection.workspace_id}</span>
+          <span className="eyebrow">WORKSPACE</span>
           <h1>Overview</h1>
-          <p>{connection.workspace_name} · Model operations at a glance.</p>
+          <p>Model operations at a glance.</p>
         </div>
         <div className="actions">
           <Link href="/models" className="btn--primary">
@@ -73,7 +73,7 @@ export default function Overview() {
           <span className="scope">status ≥ 400</span>
         </div>
       </section>
-      <p className="table-caption">
+      <p className="scope-note">
         Request metrics cover the latest {usage.data.length} recorded requests,
         up to 50. Token totals are not recorded.
       </p>
@@ -143,29 +143,19 @@ export default function Overview() {
 
         <aside>
           <div className="subhead">
-            <h2>Routing path</h2>
+            <h2>Recent models</h2>
             <Link className="text-button" href="/models">
               Catalog →
             </Link>
           </div>
-          <div className="route-diagram">
-            <svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
-              <path
-                d="M20 70 C90 20, 210 120, 280 55"
-                fill="none"
-                stroke="var(--rule)"
-                strokeWidth="2"
-                strokeDasharray="5 6"
-              />
-            </svg>
+          <div className="recent-models">
             {routes.length ? (
-              routes.map((model, index) => (
-                <div className="route-node" key={model.id}>
-                  <ModelArtwork seed={model.id} mini className="mini-art" />
-                  <span className="truncate" title={model.id}>
+              routes.map((model) => (
+                <div className="recent-model" key={model.id}>
+                  <ModelArtwork workspaceId={connection.workspace_id} modelId={model.id} mini />
+                  <span title={model.id}>
                     {model.id}
                   </span>
-                  <span className="route-dot" style={{ left: `${28 + index * 22}%` }} />
                 </div>
               ))
             ) : (

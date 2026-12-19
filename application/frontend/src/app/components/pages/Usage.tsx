@@ -15,7 +15,8 @@ export default function Usage() {
       (days === "all" ||
         new Date(row.created_at).getTime() >= now - Number(days) * 86400000),
   );
-  const peak = rows.reduce((max, row) => Math.max(max, row.latency_ms), 0);
+  const plotted = [...rows].reverse();
+  const peak = plotted.reduce((max, row) => Math.max(max, row.latency_ms ?? 0), 0);
 
   function exportRows() {
     const csv = [
@@ -74,19 +75,24 @@ export default function Usage() {
       )}
 
       {rows.length ? (
-        <div className="chart" role="img" aria-label="Latency of visible requests">
-          {rows.map((row) => (
+        <div className="chart-wrap">
+          <div className="chart-title">Request latency (ms)</div>
+          <div className="chart-scale"><span>{peak} ms</span><span>0 ms</span></div>
+          <div className="chart" aria-label="Request latency, oldest to newest">
+          {plotted.map((row) => (
             <button
               className="chart-bar"
               key={row.id}
               style={{
-                height: `${peak ? Math.max(8, (row.latency_ms / peak) * 100) : 8}%`,
+                height: `${peak ? Math.max(0, (row.latency_ms / peak) * 100) : 0}%`,
               }}
-              title={`${row.model_id} · ${row.latency_ms} ms · ${date(row.created_at)}`}
-              aria-label={`${row.model_id}, ${row.latency_ms} milliseconds. Filter to this model.`}
+              title={`${row.model_id} · ${row.latency_ms} ms · HTTP ${row.status_code} · ${date(row.created_at)}`}
+              aria-label={`${row.model_id}, ${row.latency_ms} milliseconds, HTTP ${row.status_code}, ${date(row.created_at)}. Filter to this model.`}
               onClick={() => setModel(row.model_id)}
             />
           ))}
+          </div>
+          <div className="chart-axis">Request order →</div>
         </div>
       ) : (
         <div className="chart-empty">No latency data for this view.</div>
@@ -144,7 +150,7 @@ export default function Usage() {
           </tbody>
         </table>
       </div>
-      <p className="table-caption">
+      <p className="scope-note">
         Filters and export apply to the latest 50 recorded requests. Token
         counts and per-key usage are not currently recorded.
       </p>

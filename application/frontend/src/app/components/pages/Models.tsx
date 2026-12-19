@@ -47,6 +47,7 @@ export default function Models() {
   const [ownership, setOwnership] = useState("");
   const [sort, setSort] = useState("id");
   const [view, setView] = useState<View>("grid");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [register, setRegister] = useState(false);
   const [deleting, setDeleting] = useState<Model | null>(null);
   const [busy, setBusy] = useState(false);
@@ -181,7 +182,7 @@ export default function Models() {
       </div>
 
       {notice && (
-        <div className="notice" role="status">
+        <div className="toast-stack"><div className="toast ok" role="status">
           <span>{notice}</span>
           <button
             className="icon-button btn--sm"
@@ -190,7 +191,7 @@ export default function Models() {
           >
             <Icon name="close" />
           </button>
-        </div>
+        </div></div>
       )}
       {(error || models.error) && (
         <div className="notice error" role="alert">
@@ -213,10 +214,13 @@ export default function Models() {
                 placeholder="Search models…"
               />
             </label>
+            <div className="filter-wrap"><button aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>Filters {filters.filter((item) => item.value).length || ""}</button>{filterOpen && <div className="filter-pop">
             <Select label="Filter runtime" value={runtime} onChange={setRuntime} options={[{ value: "", label: "All runtimes" }, { value: "gguf", label: "GGUF" }, { value: "deterministic", label: "Deterministic" }, { value: "local_openai", label: "OpenAI compatible" }]} />
             <Select label="Filter visibility" value={visibility} onChange={setVisibility} options={[{ value: "", label: "All visibility" }, { value: "private", label: "Private" }, { value: "public", label: "Public" }]} />
             <Select label="Filter ownership" value={ownership} onChange={setOwnership} options={[{ value: "", label: "All accessible" }, { value: "owned", label: "Owned by workspace" }]} />
             <Select label="Filter status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "", label: "All statuses" }, { value: "active", label: "Registered" }, { value: "pending", label: "Cleanup pending" }]} />
+            <button className="btn--sm" onClick={() => setFilterOpen(false)}>Done</button>
+            </div>}</div>
             <Select label="Sort models" value={sort} onChange={setSort} options={[{ value: "id", label: "Identifier A–Z" }, { value: "created", label: "Newest first" }]} />
             <div className="view-switch" aria-label="Catalog view">
               <button aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}>
@@ -285,7 +289,7 @@ export default function Models() {
                   title={`Inspect ${model.id}`}
                 >
                   <span className="card-preview">
-                    <ModelArtwork seed={model.id} />
+                    <ModelArtwork workspaceId={connection.workspace_id} modelId={model.id} />
                     <span className="card-index">
                       {String(index + 1).padStart(2, "0")}
                     </span>
@@ -320,7 +324,7 @@ export default function Models() {
                   aria-pressed={selected?.id === model.id}
                 >
                   <span className="thumb">
-                    <ModelArtwork seed={model.id} mini />
+                    <ModelArtwork workspaceId={connection.workspace_id} modelId={model.id} mini />
                   </span>
                   <span className="truncate">
                     <span className="name">{model.id}</span>

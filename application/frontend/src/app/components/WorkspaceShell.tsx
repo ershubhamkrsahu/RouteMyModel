@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import WorkspaceAvatar from "./WorkspaceAvatar";
 import { usePathname } from "next/navigation";
 import {
   createContext,
@@ -15,8 +16,7 @@ import Icon, { type IconName } from "./Icon";
 import Drawer from "./Drawer";
 import Select from "./Select";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
 export interface Connection {
   id: string;
@@ -91,6 +91,23 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
   const underlineRef = useRef<HTMLSpanElement>(null);
   const connection =
     connections.find((item) => item.id === selected) ?? connections[0];
+  useEffect(() => {
+    mobileNav.current?.close();
+  }, [pathname, connection?.id]);
+  useEffect(() => {
+    const change = (event: Event) => {
+      const detail = (event as CustomEvent<{ theme: Theme; x: number; y: number }>).detail;
+      cycleTheme({ clientX: detail.x, clientY: detail.y }, detail.theme);
+    };
+    window.addEventListener("rmm-theme", change);
+    return () => window.removeEventListener("rmm-theme", change);
+  });
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)");
+    const close = () => { if (media.matches) mobileNav.current?.close(); };
+    media.addEventListener("change", close);
+    return () => media.removeEventListener("change", close);
+  }, []);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
   const loadConnections = useCallback(async () => {
@@ -312,8 +329,9 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = value;
   }
 
-  function cycleTheme(event: { clientX: number; clientY: number }) {
-    const next: Theme = theme === "dark" ? "light" : "dark";
+  function cycleTheme(event: { clientX: number; clientY: number }, requested?: Theme) {
+    const next: Theme = requested ?? (theme === "dark" ? "light" : "dark");
+    if (next === theme) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const doc = document as Document & {
       startViewTransition?: (cb: () => void) => void;
@@ -321,30 +339,17 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
     if (!reduce && doc.startViewTransition) {
       const x = event.clientX;
       const y = event.clientY;
+      document.documentElement.style.setProperty("--ink-x", `${x}px`);
+      document.documentElement.style.setProperty("--ink-y", `${y}px`);
       const end = Math.hypot(
         Math.max(x, innerWidth - x),
         Math.max(y, innerHeight - y),
       );
       const transition = doc.startViewTransition(() => applyTheme(next));
-      void (transition as unknown as { ready: Promise<void> }).ready
-        ?.then(() => {
-          document.documentElement.animate(
-            {
-              clipPath: [
-                `circle(0px at ${x}px ${y}px)`,
-                `circle(${end}px at ${x}px ${y}px)`,
-              ],
-            },
-            {
-              duration: 420,
-              easing: "cubic-bezier(0.2, 0, 0, 1)",
-              pseudoElement: "::view-transition-new(root)",
-            },
-          );
-        })
-        .catch(() => {});
+      void end;
       return;
     }
+    applyTheme(next);
     applyTheme(next);
   }
 
@@ -513,25 +518,25 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           </span>
           <span className="brand-word">RouteMyModel</span>
         </Link>
-        <nav className="main-nav" aria-label="Main navigation">
+        {initialized && connection && <nav className="main-nav" aria-label="Main navigation">
           {navLinks}
           <span className="nav-underline" ref={underlineRef} aria-hidden="true" />
-        </nav>
+        </nav>}
         <div className="header-right" ref={accountRef}>
-          <span
+          {initialized && connection && <span
             className={`health ${health === "Cluster ready" ? "ok" : "bad"}`}
           >
             <i />
             <span className="hide-medium">{health}</span>
-          </span>
-          <button
+          </span>}
+          {initialized && connection && <button
             className="icon-button"
             onClick={refresh}
             aria-label="Refresh workspace"
             title="Refresh workspace"
           >
             <Icon name="refresh" />
-          </button>
+          </button>}
           <button
             className="icon-button"
             title={`Theme: ${theme}. Click to change.`}
@@ -540,14 +545,14 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           >
             <Icon name="theme" />
           </button>
-          <div className="account-wrap">
+          {initialized && connection && <div className="account-wrap">
             <button
               className="avatar"
               aria-label="Account menu"
               aria-expanded={accountOpen}
               onClick={() => setAccountOpen((open) => !open)}
             >
-              {(connection?.workspace_name ?? "RM").slice(0, 2).toUpperCase()}
+              <WorkspaceAvatar workspaceId={connection.workspace_id} workspaceName={connection.workspace_name} />
             </button>
             {accountOpen && (
               <div className="account-menu" role="menu">
@@ -609,7 +614,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
                 )}
               </div>
             )}
-          </div>
+          </div>}
           <button
             className="icon-button mobile-menu"
             aria-label="Open navigation"
@@ -654,7 +659,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
                     label: `${item.name} · ${item.workspace_name}`,
                   }))}
                 />
-                <code>{connection.workspace_id}</code>
               </div>
               <div className="route-enter">{children}</div>
             </div>

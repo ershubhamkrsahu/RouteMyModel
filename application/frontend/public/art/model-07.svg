@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" aria-hidden="true">
+  <defs>
+    <linearGradient id="stepTop" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd9c2"/><stop offset="1" stop-color="#ff8a45"/></linearGradient>
+    <linearGradient id="stepSide" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff9b5c"/><stop offset="1" stop-color="#b94a10"/></linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <ellipse cx="160" cy="168" rx="82" ry="12" fill="#111110" opacity=".12" filter="url(#soft)"/>
+  <g>
+    <ellipse cx="160" cy="140" rx="68" ry="20" fill="url(#stepTop)"/>
+    <path d="M92 140v20c0 11 30 20 68 20s68-9 68-20v-20c0 11-30 20-68 20s-68-9-68-20z" fill="url(#stepSide)"/>
+    <ellipse cx="160" cy="104" rx="54" ry="17" fill="url(#stepTop)"/>
+    <path d="M106 104v18c0 9 24 17 54 17s54-8 54-17v-18c0 9-24 17-54 17s-54-8-54-17z" fill="url(#stepSide)"/>
+    <ellipse cx="160" cy="72" rx="40" ry="14" fill="url(#stepTop)"/>
+    <path d="M120 72v16c0 8 18 14 40 14s40-6 40-14V72c0 8-18 14-40 14s-40-6-40-14z" fill="url(#stepSide)"/>
+    <path d="M132 68a40 14 0 0 1 32-7" fill="none" stroke="#fff" stroke-width="3" opacity=".55"/>
+  </g>
+</svg>

@@ -1,94 +1,78 @@
 "use client";
 
-import { useId } from "react";
+import { useState } from "react";
+import { artworkIndex, materialIndex } from "../lib/visual";
 
-function hash(seed: string) {
-  let value = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    value = (value * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return value;
-}
-
-/** Four fixed SVG artworks. The seed only selects a variant; nothing is random. */
+/**
+ * Deterministic catalog artwork. The cover comes from a local SVG file that is
+ * selected by immutable workspace/model IDs; no image request leaves the app.
+ * If a local file cannot be decoded, a same-size inline SVG is rendered once.
+ */
 export default function ModelArtwork({
+  workspaceId,
+  modelId,
   seed,
   mini = false,
   className = "",
 }: {
-  seed: string;
+  workspaceId?: string;
+  modelId?: string;
+  seed?: string;
   mini?: boolean;
   className?: string;
 }) {
-  const variant = hash(seed) % 4;
-  const id = useId().replace(/:/g, "");
-  const accent = "var(--accent)";
-  const line = "var(--edge)";
-  const shade = "var(--preview-deep)";
-  const classes = mini ? `mini-art ${className}`.trim() : `artwork ${className}`.trim();
+  const workspace = workspaceId ?? "local";
+  const model = modelId ?? seed ?? "fallback";
+  const index = artworkIndex(workspace, model, 8);
+  const material = materialIndex(workspace, model, 4);
+  const src = `/art/model-${String(index + 1).padStart(2, "0")}.svg`;
+  const [failedSrc, setFailedSrc] = useState("");
+
+  const classes = mini
+    ? `mini-art ${className}`.trim()
+    : `artwork ${className}`.trim();
+
+  if (failedSrc === src) return <FallbackArtwork className={classes} />;
 
   return (
+    <img
+      className={`${classes} material-${material + 1}`}
+      src={src}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      width={320}
+      height={200}
+      decoding="async"
+      onError={() => setFailedSrc(src)}
+    />
+  );
+}
+
+function FallbackArtwork({ className }: { className: string }) {
+  return (
     <svg
-      className={classes}
+      className={className}
       viewBox="0 0 320 200"
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <linearGradient id={`bg-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="var(--preview)" />
-          <stop offset="100%" stopColor="var(--preview-deep)" />
-        </linearGradient>
-      </defs>
-      <rect width="320" height="200" fill={`url(#bg-${id})`} />
-      {variant === 0 && (
-        <g fill="none" stroke={line} strokeWidth="1.4" opacity="0.75">
-          <ellipse cx="160" cy="100" rx="116" ry="38" />
-          <ellipse cx="160" cy="100" rx="86" ry="28" transform="rotate(-24 160 100)" />
-          <ellipse cx="160" cy="100" rx="54" ry="17" transform="rotate(24 160 100)" />
-          <circle cx="160" cy="100" r="9" fill={accent} stroke="none" />
-          <circle cx="252" cy="80" r="5" fill={accent} stroke="none" />
-          <circle cx="72" cy="122" r="4" fill={line} stroke="none" />
-        </g>
-      )}
-      {variant === 1 && (
-        <g>
-          <rect x="58" y="34" width="204" height="34" rx="10" fill={shade} opacity="0.7" />
-          <rect x="72" y="74" width="176" height="34" rx="10" fill={line} opacity="0.55" />
-          <rect x="86" y="114" width="148" height="34" rx="10" fill={accent} opacity="0.9" />
-          <path d="M104 51h124M118 91h96M132 131h68" stroke="var(--panel)" strokeWidth="2" opacity="0.55" />
-        </g>
-      )}
-      {variant === 2 && (
-        <g fill="none" stroke={line} strokeWidth="1.6">
-          <path d="M-10 138C40 78 80 168 130 108s80-52 100 4 70 24 100-24" opacity="0.7" />
-          <path d="M-10 158C40 98 80 188 130 128s80-52 100 4 70 24 100-24" opacity="0.45" />
-          <path d="M-10 118C40 58 80 148 130 88s80-52 100 4 70 24 100-24" opacity="0.45" />
-          <circle cx="130" cy="108" r="7" fill={accent} stroke="none" />
-          <circle cx="230" cy="112" r="5" fill={accent} stroke="none" />
-        </g>
-      )}
-      {variant === 3 && (
-        <g>
-          {[0, 1, 2, 3, 4].map((row) =>
-            [0, 1, 2, 3, 4, 5, 6].map((col) => {
-              const on = (row * 7 + col + variant) % 5 === 0;
-              return (
-                <circle
-                  key={`${row}-${col}`}
-                  cx={42 + col * 39}
-                  cy={38 + row * 31}
-                  r={on ? 7 : 4}
-                  fill={on ? accent : line}
-                  opacity={on ? 0.95 : 0.42}
-                />
-              );
-            }),
-          )}
-          <rect x="128" y="69" width="78" height="62" rx="12" fill={accent} opacity="0.16" />
-        </g>
-      )}
+      <g transform="translate(0 6)">
+        <path d="M72 126l88-26 88 26-88 27z" fill="#ff5800" />
+        <path d="M72 126v18l88 27v-18z" fill="#d84700" />
+        <path d="M248 126v18l-88 27v-18z" fill="#9f3300" />
+      </g>
+      <g transform="translate(0 -22)">
+        <path d="M72 126l88-26 88 26-88 27z" fill="#ff7a2f" />
+        <path d="M72 126v18l88 27v-18z" fill="#d84700" />
+        <path d="M248 126v18l-88 27v-18z" fill="#9f3300" />
+      </g>
+      <g transform="translate(0 -50)">
+        <path d="M72 126l88-26 88 26-88 27z" fill="#ffa36b" />
+        <path d="M72 126v18l88 27v-18z" fill="#e85610" />
+        <path d="M248 126v18l-88 27v-18z" fill="#b03c00" />
+      </g>
     </svg>
   );
 }

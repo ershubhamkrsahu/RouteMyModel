@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import DashboardPage from "../components/DashboardPage";
 
+// Dashboard content is gated by a client-side workspace session, so it is not
+// present in the prerendered static shell.
+export const instant = false;
+
 const sections = ["models", "playground", "usage", "keys", "settings"] as const;
 
 export async function generateMetadata({
