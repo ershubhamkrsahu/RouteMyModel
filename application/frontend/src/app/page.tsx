@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  HoldToDeleteButton,
+  MagneticButton,
+  SquashToggle,
+} from "./components/MicroInteractions";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
@@ -80,6 +85,8 @@ export default function DashboardPage() {
 
   const [mintedKey, setMintedKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [modelSearch, setModelSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const authHeaders = useCallback(
     () => ({
@@ -391,14 +398,22 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-[#07090d] p-0.5 border border-zinc-800">
+            <div className="relative inline-grid grid-cols-2 rounded-lg bg-[#07090d] p-0.5 border border-zinc-800">
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-md transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  isAlpha
+                    ? "left-0.5 bg-emerald-500/20 border border-emerald-500/30"
+                    : isBeta
+                      ? "left-[calc(50%+1px)] bg-sky-500/20 border border-sky-500/30"
+                      : "opacity-0"
+                }`}
+              />
               <button
                 type="button"
                 onClick={() => setApiKey("rmm_ws_alpha_key")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition ${
-                  isAlpha
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    : "text-zinc-400 hover:text-zinc-200"
+                className={`relative z-10 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  isAlpha ? "text-emerald-300" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 Demo A (ws-alpha)
@@ -406,10 +421,8 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setApiKey("rmm_ws_beta_key")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition ${
-                  isBeta
-                    ? "bg-sky-500/20 text-sky-300 border border-sky-500/30"
-                    : "text-zinc-400 hover:text-zinc-200"
+                className={`relative z-10 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  isBeta ? "text-sky-300" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 Demo B (ws-beta)
@@ -431,13 +444,13 @@ export default function DashboardPage() {
             >
               Load
             </button>
-            <button
+            <MagneticButton
               type="button"
               onClick={handleMintKey}
               className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
               + New Key
-            </button>
+            </MagneticButton>
           </div>
         </header>
 
@@ -501,11 +514,41 @@ export default function DashboardPage() {
           {/* Left Column: Catalog + Register + Artifact Upload */}
           <div className="lg:col-span-5 space-y-6">
             <div className="rounded-xl border border-zinc-800/90 bg-[#0d1117] p-5 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
                   Model Catalog
                 </h2>
-                <span className="text-xs text-zinc-500">Select to target</span>
+                <div
+                  className={`flex items-center overflow-hidden rounded-lg border transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    searchOpen
+                      ? "w-44 border-emerald-500/50 bg-[#07090d] px-2"
+                      : "w-7 border-zinc-800 bg-[#07090d]/80 justify-center hover:border-zinc-700"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen((prev) => !prev)}
+                    aria-label="Filter models"
+                    className="shrink-0 py-1 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  >
+                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                  </button>
+                  <input
+                    type="text"
+                    value={modelSearch}
+                    onChange={(e) => setModelSearch(e.target.value)}
+                    onBlur={() => {
+                      if (!modelSearch.trim()) setSearchOpen(false);
+                    }}
+                    placeholder="Filter models..."
+                    className={`bg-transparent text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none transition-all duration-300 ${
+                      searchOpen ? "w-full pl-1.5 py-1 opacity-100" : "w-0 p-0 opacity-0"
+                    }`}
+                  />
+                </div>
               </div>
 
               <ul className="space-y-2 text-sm max-h-60 overflow-y-auto pr-1">
@@ -514,7 +557,13 @@ export default function DashboardPage() {
                     No models visible for this workspace. Register one below.
                   </li>
                 )}
-                {models.map((m) => {
+                {models
+                  .filter((m) => {
+                    const q = modelSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return m.id.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q);
+                  })
+                  .map((m) => {
                   const isSelected = selectedModel === m.id;
                   return (
                     <li
@@ -545,16 +594,7 @@ export default function DashboardPage() {
                           </span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteModel(m.id);
-                        }}
-                        className="text-xs text-zinc-500 hover:text-rose-400 px-2 py-1 rounded transition cursor-pointer"
-                      >
-                        Delete
-                      </button>
+                      <HoldToDeleteButton onConfirm={() => handleDeleteModel(m.id)} />
                     </li>
                   );
                 })}
@@ -587,15 +627,11 @@ export default function DashboardPage() {
                   </select>
                 </div>
                 <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newIsPublic}
-                      onChange={(e) => setNewIsPublic(e.target.checked)}
-                      className="accent-emerald-500 rounded"
-                    />
-                    Public across workspaces
-                  </label>
+                  <SquashToggle
+                    checked={newIsPublic}
+                    onChange={setNewIsPublic}
+                    label="Public across workspaces"
+                  />
                   <button
                     type="submit"
                     disabled={registering || !newModelId.trim()}
@@ -673,13 +709,19 @@ export default function DashboardPage() {
               <button
                 type="submit"
                 disabled={!artifactFile || uploading}
-                className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-white text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer"
+                className={`relative w-full overflow-hidden rounded-lg text-xs font-semibold transition-all duration-300 ${
+                  uploading
+                    ? "h-2.5 bg-zinc-800 cursor-wait"
+                    : "h-9 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-white cursor-pointer"
+                }`}
               >
-                {uploading
-                  ? "Uploading to Quarantine..."
-                  : artifactFile
-                    ? `Upload ${artifactFile.name} to ${selectedModel}`
-                    : "Select a file above to enable upload"}
+                {uploading ? (
+                  <span className="absolute inset-y-0 left-0 w-2/3 animate-pulse rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500" />
+                ) : artifactFile ? (
+                  `Upload ${artifactFile.name} to ${selectedModel}`
+                ) : (
+                  "Select a file above to enable upload"
+                )}
               </button>
 
               {uploadResult && (
@@ -771,15 +813,11 @@ export default function DashboardPage() {
                   placeholder="Model ID"
                   className="bg-[#07090d] border border-zinc-800 focus:border-emerald-500/60 rounded-lg px-3 py-1.5 text-xs flex-1 min-w-44 font-mono text-zinc-100"
                 />
-                <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={stream}
-                    onChange={(e) => setStream(e.target.checked)}
-                    className="accent-emerald-500 rounded"
-                  />
-                  SSE Stream
-                </label>
+                <SquashToggle
+                  checked={stream}
+                  onChange={setStream}
+                  label="SSE Stream"
+                />
               </div>
 
               <textarea
@@ -798,13 +836,13 @@ export default function DashboardPage() {
 
               <div className="flex items-center justify-between">
                 <span className="text-xs text-zinc-500">Tip: Ctrl/Cmd + Enter to send</span>
-                <button
+                <MagneticButton
                   type="submit"
                   disabled={loading || !prompt.trim()}
                   className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer"
                 >
                   {loading ? "Streaming..." : "Send Prompt"}
-                </button>
+                </MagneticButton>
               </div>
             </form>
 
