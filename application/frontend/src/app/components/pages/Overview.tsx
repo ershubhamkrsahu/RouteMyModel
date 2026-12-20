@@ -1,17 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Box, KeyRound, Plus, Terminal } from "lucide-react";
+import { Box, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -20,7 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { type Model, type Usage, useResource } from "../data";
+import { Skeleton } from "@/components/ui/skeleton";
+import { type Model, type Usage, useResource, date } from "../data";
 import { useWorkspace } from "../WorkspaceShell";
 import ModelArtwork from "../ModelArtwork";
 
@@ -35,7 +30,7 @@ export default function Overview() {
           usage.data.length,
       )
     : null;
-  const routes = models.data
+  const activeModels = models.data
     .filter((model) => model.status === "active")
     .slice(0, 3);
 
@@ -48,7 +43,7 @@ export default function Overview() {
           </p>
           <h1 className="text-3xl font-bold tracking-tight">Overview</h1>
           <p className="text-sm text-muted-foreground">
-            Model operations at a glance.
+            Recent inference activity and model status.
           </p>
         </div>
         <Link href="/models" className={buttonVariants()}>
@@ -64,72 +59,46 @@ export default function Overview() {
       )}
 
       <section
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
         aria-label="Workspace metrics"
+        className="grid grid-cols-2 divide-x divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-4 sm:divide-y-0"
       >
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Accessible models</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">
-              {models.loading ? "—" : models.data.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            catalog
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Recent requests</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">
-              {usage.loading ? "—" : usage.data.length}
-              <span className="ml-1 text-base font-normal text-muted-foreground">
-                req
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            latest 50
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Average latency</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">
-              {average === null ? "—" : average}
-              {average !== null && (
-                <span className="ml-1 text-base font-normal text-muted-foreground">
-                  ms
-                </span>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            recorded requests
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Recorded errors</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">
-              {usage.loading ? "—" : errors}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            status ≥ 400
-          </CardContent>
-        </Card>
+        <div className="px-4 py-3 sm:px-5">
+          <p className="text-xs text-muted-foreground">Models in catalog</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {models.loading || models.error ? "—" : models.data.length}
+          </p>
+        </div>
+        <div className="px-4 py-3 sm:px-5">
+          <p className="text-xs text-muted-foreground">Recent requests</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {usage.loading || usage.error ? "—" : usage.data.length}
+          </p>
+        </div>
+        <div className="px-4 py-3 sm:px-5">
+          <p className="text-xs text-muted-foreground">Average latency</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {usage.loading || usage.error || average === null
+              ? "—"
+              : `${average} ms`}
+          </p>
+        </div>
+        <div className="px-4 py-3 sm:px-5">
+          <p className="text-xs text-muted-foreground">Request errors</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {usage.loading || usage.error ? "—" : errors}
+          </p>
+        </div>
       </section>
 
-      <p className="text-xs text-muted-foreground">
-        Request metrics cover the latest {usage.data.length} recorded requests,
-        up to 50. Token totals are not recorded.
+      <p className="-mt-4 text-xs text-muted-foreground">
+        Request metrics cover up to the latest 50 recorded requests. Token
+        totals are not recorded.
       </p>
 
-      {!models.loading && !models.data.length && (
+      {!models.loading && !models.error && !models.data.length && (
         <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-            <Box className="size-8 text-muted-foreground" />
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <Box className="size-7 text-muted-foreground" />
             <div className="space-y-1">
               <p className="font-semibold">Register your first model</p>
               <p className="text-sm text-muted-foreground">
@@ -144,17 +113,19 @@ export default function Overview() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold tracking-tight">
-              Recent requests
-            </h2>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="min-w-0 space-y-3" aria-labelledby="recent-requests">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 id="recent-requests" className="text-lg font-semibold tracking-tight">
+                Recent requests
+              </h2>
+            </div>
             <Link
-              className="text-sm font-medium text-muted-foreground hover:text-foreground"
+              className="shrink-0 text-sm font-medium text-muted-foreground hover:text-foreground"
               href="/usage"
             >
-              View usage →
+              View usage
             </Link>
           </div>
           <Card className="overflow-hidden py-0">
@@ -164,39 +135,76 @@ export default function Overview() {
                   <TableHead>Model</TableHead>
                   <TableHead>Result</TableHead>
                   <TableHead className="text-right">Latency</TableHead>
+                  <TableHead className="hidden md:table-cell text-right">Time</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {usage.data.slice(0, 8).map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell>
-                      <code className="font-mono text-xs" title={row.model_id}>
-                        {row.model_id}
-                      </code>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          row.status_code < 400 ? "secondary" : "destructive"
-                        }
-                      >
-                        {row.status_code < 400
-                          ? "Completed"
-                          : `Error ${row.status_code}`}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {row.latency_ms} ms
+                {usage.loading ? (
+                  <TableRow>
+                    <TableCell colSpan={4}>
+                      <Skeleton className="h-36 w-full" aria-label="Loading recent requests" />
                     </TableCell>
                   </TableRow>
-                ))}
-                {!usage.data.length && (
+                ) : (
+                  usage.data.slice(0, 8).map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell>
+                        <code className="block max-w-44 truncate font-mono text-xs" title={row.model_id}>
+                          {row.model_id}
+                        </code>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            row.status_code < 400 ? "secondary" : "destructive"
+                          }
+                        >
+                          {row.status_code < 400
+                            ? "Completed"
+                            : `Error · ${row.status_code}`}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {row.latency_ms} ms
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell text-right text-xs text-muted-foreground">
+                        {date(row.created_at)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+                {!usage.loading && !usage.error && !usage.data.length && (
                   <TableRow>
-                    <TableCell
-                      colSpan={3}
-                      className="py-8 text-center text-muted-foreground"
-                    >
-                      No requests recorded.
+                    <TableCell colSpan={4} className="whitespace-normal py-8 text-center">
+                      <p className="text-sm font-medium">No requests recorded yet</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {models.loading
+                          ? "Checking for an active model…"
+                          : activeModels.length
+                            ? "Run a prompt to see inference activity here."
+                            : "Register or activate a model before sending a prompt."}
+                      </p>
+                      {activeModels.length > 0 && (
+                        <Link
+                          href="/playground"
+                          className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
+                        >
+                          Open playground
+                        </Link>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {!usage.loading && usage.error && !usage.data.length && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="whitespace-normal py-8 text-center text-sm text-muted-foreground">
+                      Request list unavailable.
+                      <Link
+                        href="/usage"
+                        className="ml-1 font-medium text-primary hover:underline"
+                      >
+                        Retry in Usage
+                      </Link>
                     </TableCell>
                   </TableRow>
                 )}
@@ -205,92 +213,56 @@ export default function Overview() {
           </Card>
         </section>
 
-        <aside className="space-y-6">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold tracking-tight">
-                Recent models
-              </h2>
-              <Link
-                className="text-sm font-medium text-muted-foreground hover:text-foreground"
-                href="/models"
-              >
-                Catalog →
-              </Link>
-            </div>
-            <div className="space-y-2">
-              {routes.length ? (
-                routes.map((model) => (
-                  <Card key={model.id} className="p-2.5">
-                    <div className="flex items-center gap-3">
-                      <ModelArtwork
-                        workspaceId={connection.workspace_id}
-                        modelId={model.id}
-                        mini
-                      />
-                      <span
-                        className="truncate text-sm font-medium"
-                        title={model.id}
-                      >
-                        {model.id}
-                      </span>
-                    </div>
-                  </Card>
-                ))
-              ) : (
-                <Card className="p-4 text-sm text-muted-foreground">
-                  No active models
-                </Card>
-              )}
-            </div>
+        <aside className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold tracking-tight">Active models</h2>
+            <Link
+              className="shrink-0 text-sm font-medium text-muted-foreground hover:text-foreground"
+              href="/models"
+            >
+              Catalog
+            </Link>
           </div>
-
-          <div className="space-y-3">
-            <h2 className="text-lg font-semibold tracking-tight">
-              Workspace tools
-            </h2>
-            <div className="space-y-2">
-              <Link
-                href="/models"
-                className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent"
-              >
-                <Box className="size-5 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">Model catalog</div>
-                  <div className="text-xs text-muted-foreground">
-                    Manage runtimes and artifacts
-                  </div>
-                </div>
-                <ArrowUpRight className="size-4 text-muted-foreground" />
-              </Link>
-              <Link
-                href="/playground"
-                className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent"
-              >
-                <Terminal className="size-5 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">Playground</div>
-                  <div className="text-xs text-muted-foreground">
-                    Test a model with a prompt
-                  </div>
-                </div>
-                <ArrowUpRight className="size-4 text-muted-foreground" />
-              </Link>
-              <Link
-                href="/keys"
-                className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-accent"
-              >
-                <KeyRound className="size-5 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">API access</div>
-                  <div className="text-xs text-muted-foreground">
-                    Create and manage credentials
-                  </div>
-                </div>
-                <ArrowUpRight className="size-4 text-muted-foreground" />
-              </Link>
-            </div>
-          </div>
+          {models.loading ? (
+            <Card className="space-y-3 p-4">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </Card>
+          ) : activeModels.length ? (
+            <Card className="divide-y p-1">
+              {activeModels.map((model) => (
+                <Link
+                  key={model.id}
+                  href={`/playground?model=${encodeURIComponent(model.id)}`}
+                  className="flex min-w-0 items-center gap-3 rounded-lg p-2 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  title={`Test ${model.id} in the playground`}
+                >
+                  <ModelArtwork
+                    workspaceId={connection.workspace_id}
+                    modelId={model.id}
+                    mini
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {model.id}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {model.provider}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">Test</span>
+                </Link>
+              ))}
+            </Card>
+          ) : models.error ? (
+            <Card className="p-4 text-sm text-muted-foreground">
+              Model status unavailable
+            </Card>
+          ) : (
+            <Card className="p-4 text-sm text-muted-foreground">
+              No active models
+            </Card>
+          )}
         </aside>
       </div>
     </div>
